@@ -10,18 +10,16 @@ def shear_check_column_face(column_perimeter: float, fck: float, d: float):
     Parameters
     ----------
     column_perimeter : float
-        The column perimeter in m
+        The column perimeter in mm
     fck : float
         Characteristic compressive cylinder strength in N/mm2. Accepted range of values [16,20,25,30,32,35,37,40,45,55]
-    fyk : float
-        Characteristic yield strength of reinforcement in N/mm2
     d : float
         Depth to tension reinforcement in mm
 
     Returns
     -------
     float
-        Maximum shear resistance in N/mm2
+        Maximum shear resistance in kN
     """
     Vrd_max = (0.5 * column_perimeter * d * (0.6 * (1 - fck / 250)) * fck / 1.5) / 1000
     return Vrd_max
@@ -34,18 +32,16 @@ def punching_shear_column_face(d: float, fck: float, column_perimeter: float):
     Parameters
     ----------
     column_perimeter : float
-        The column perimeter in m
+        The column perimeter in mm
     fck : float
         Characteristic compressive cylinder strength in N/mm2. Accepted range of values [16,20,25,30,32,35,37,40,45,55]
     d : float
         Depth to tension reinforcement in mm
-    fck : float
-        Characteristic compressive cylinder strength in N/mm2. Accepted range of values [16,20,25,30,32,35,37,40,45,55]
 
     Returns
     -------
     float
-        Maximum shear resistance in N/mm2
+        Maximum shear force in N
     """
     vrd_max = 0.2 * (1 - fck / 250) * fck * column_perimeter * d
     return round(vrd_max, 3)
@@ -72,8 +68,10 @@ def bending_reinforcement(
 
     Returns
     -------
-    float
-        Area of steel required in mm2
+    dict
+        ``area_of_steel`` is the required steel area in mm^2;
+        ``compression_status`` is ``None`` when compression reinforcement is
+        not required, or a status message otherwise.
     """
     compression_status = None
     depth = depth * 1000
@@ -131,7 +129,7 @@ def maximum_steel(length: float, d: float):
     Returns
     -------
     float
-        Maximum area of steel required in mm2
+        Maximum area of steel required in m^2, when ``length`` and ``d`` are in m
     """
     max_area = 0.04 * length * d
     return max_area
@@ -144,7 +142,7 @@ def shear_stress_check_1d(d: float, px: float, fck: float):
     Parameters
     ----------
     d : float
-        Depth to tension reinforcement in m
+        Depth to tension reinforcement in mm
     px : float
         Longitudinal reinforcement ratio unitless
     fck : float
@@ -164,7 +162,7 @@ def shear_stress_check_1d(d: float, px: float, fck: float):
 
 
 def column_punching_coefficient_k(column_ratio: float):
-    """Interpolating Values of k for rectangular loaded areas from table 6.1 of the Eurocode 2."""
+    """Interpolate coefficient k for a rectangular loaded-area side ratio from 0.5 to 3."""
     x = np.array([0.5, 1, 2, 3])
     y = np.array([0.45, 0.6, 0.7, 0.8])
     if column_ratio < np.min(x) or column_ratio > np.max(x):
@@ -176,7 +174,7 @@ def column_punching_coefficient_k(column_ratio: float):
 
 def reinforcement_provision(assteel, fy):
     """
-    Reinforcement area (mm2/m) for different bar spacing.
+    Select a bar diameter and spacing to provide the required reinforcement area.
 
     Parameters
     ----------
@@ -187,15 +185,9 @@ def reinforcement_provision(assteel, fy):
 
     Returns
     -------
-    t : string
-        Steel class label R for mild steel Grade 250, Y for Grade 410 (Type 2), T for Grade 460 (Type 2),
-         H for Grade 500 (Type 2).
-    rd : string
-        Rod diameters in mm range 8,10,12,16,20,25,32,40
-    sv : float
-        bar spacing in mm
-    asteel_provided : float
-        Area of steel provided in mm2/m
+    list
+        ``[steel_class, bar_diameter, spacing, provided_area]``. The diameter and
+        spacing are in mm; the provided area is in mm^2/m.
     """
     if fy <= 250:
         t = "R"

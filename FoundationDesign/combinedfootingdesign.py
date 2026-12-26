@@ -1,6 +1,6 @@
 """
 Main module that contains the main class for Combined footing foundation analysis
-and auxillary class for Pad foundation design.
+and auxiliary class for combined footing design.
 """
 
 # Standard library imports
@@ -22,9 +22,10 @@ from indeterminatebeam import (
 from FoundationDesign.datavalidation import (
     assert_input_limit,
     assert_number,
+    assert_nonnegative_finite_number,
     assert_strictly_positive_number,
-    assert_maximum_input_limit,
     assert_input_range,
+    validate_column_footprint,
 )
 from FoundationDesign.concretedesignfunc import (
     bending_reinforcement,
@@ -37,7 +38,7 @@ from FoundationDesign.concretedesignfunc import (
 
 class CombinedFootingAnalysis:
     """
-    Represents a rectangular or square pad foundation that can take permanent,variable and wind
+    Represents a rectangular or square combined footing that can take permanent, variable, and wind
     loads.
 
     This class serves as the main class that helps analyse the foundation to get the forces needed
@@ -171,20 +172,16 @@ class CombinedFootingAnalysis:
             used to model eccentric foundations i.e a situation where the column is not placed
             centrally on the foundation. If the column is at the centre of the foundation then
             this value should be equal to the foundation length divided by two.
-            Else the distance should be specified. (default unit mm). This value should not
-            be greater than the foundation length.
+            Else the distance should be specified. (default unit mm). The full column footprint
+            must remain within the foundation and leave a positive gap from the other column.
         col_pos_ydir : float
             The position of the column along the width of the foundation in the y axis.
             This is used to model eccentric foundations i.e a situation where the column
             is not placed centrally on the foundation. If the column is at the centre of the
             foundation then this value should be equal to the foundation width divided by two.
-            Else the distance should be specified. (default unit mm). This value should not
-            be greater than the foundation width.
+            Else the distance should be specified. (default unit mm). The full column footprint
+            must remain within the foundation.
         """
-        self.column_length = column_length / 1000
-        self.column_width = column_width / 1000
-        self.col_pos_xdir = col_pos_xdir / 1000
-        self.col_pos_ydir = col_pos_ydir / 1000
 
         assert_strictly_positive_number(column_length, "column_length")
         assert_strictly_positive_number(column_width, "column_width")
@@ -192,20 +189,25 @@ class CombinedFootingAnalysis:
         assert_strictly_positive_number(col_pos_ydir, "col_pos_ydir")
         assert_input_limit(column_length, 100, "column length")
         assert_input_limit(column_width, 100, "column width")
-        assert_maximum_input_limit(
-            self.col_pos_xdir, self.foundation_length, "column position x direction"
+        validate_column_footprint(
+            column_length,
+            column_width,
+            col_pos_xdir,
+            col_pos_ydir,
+            self.foundation_length * 1000,
+            self.foundation_width * 1000,
+            self.column_2_geometry[:4] or None,
         )
-        assert_maximum_input_limit(
-            self.col_pos_ydir, self.foundation_width, "column position y direction"
-        )
+        self.column_length = column_length / 1000
+        self.column_width = column_width / 1000
+        self.col_pos_xdir = col_pos_xdir / 1000
+        self.col_pos_ydir = col_pos_ydir / 1000
 
-        self.column_1_geometry.extend(
-            (
-                self.column_length,
-                self.column_width,
-                self.col_pos_xdir,
-                self.col_pos_ydir,
-            )
+        self.column_1_geometry[:] = (
+            self.column_length,
+            self.column_width,
+            self.col_pos_xdir,
+            self.col_pos_ydir,
         )
 
     def update_column_2_geometry(
@@ -231,41 +233,43 @@ class CombinedFootingAnalysis:
             This is used to model eccentric foundations i.e a situation where the column is not
             placed centrally on the foundation. If the column is at the centre of the foundation
             then this value should be equal to the foundation length divided by two.
-            Else the distance should be specified. (default unit mm). This value should not be
-            greater than the foundation length.
+            Else the distance should be specified. (default unit mm). The full column footprint
+            must remain within the foundation and leave a positive gap from the other column.
         col_pos_ydir : float
             The position of the column along the width of the foundation in the y axis.
             This is used to model eccentric foundations i.e a situation where the column is not
             placed centrally on the foundation. If the column is at the centre of the foundation
             then this value should be equal to the foundation width divided by two.
-            Else the distance should be specified. (default unit mm). This value should not be
-            greater than the foundation width.
+            Else the distance should be specified. (default unit mm). The full column footprint
+            must remain within the foundation.
         """
-        self.column_length = column_length / 1000
-        self.column_width = column_width / 1000
-        self.col_pos_xdir = col_pos_xdir / 1000
-        self.col_pos_ydir = col_pos_ydir / 1000
 
         assert_strictly_positive_number(column_length, "column_length")
+        assert_strictly_positive_number(column_width, "column_width")
         assert_strictly_positive_number(col_pos_xdir, "col_pos_xdir")
         assert_strictly_positive_number(col_pos_ydir, "col_pos_ydir")
 
         assert_input_limit(column_length, 100, "column length")
         assert_input_limit(column_width, 100, "column width")
-        assert_maximum_input_limit(
-            self.col_pos_xdir, self.foundation_length, "column position x direction"
+        validate_column_footprint(
+            column_length,
+            column_width,
+            col_pos_xdir,
+            col_pos_ydir,
+            self.foundation_length * 1000,
+            self.foundation_width * 1000,
+            self.column_1_geometry[:4] or None,
         )
-        assert_maximum_input_limit(
-            self.col_pos_ydir, self.foundation_width, "column position y direction"
-        )
+        self.column_length = column_length / 1000
+        self.column_width = column_width / 1000
+        self.col_pos_xdir = col_pos_xdir / 1000
+        self.col_pos_ydir = col_pos_ydir / 1000
 
-        self.column_2_geometry.extend(
-            (
-                self.column_length,
-                self.column_width,
-                self.col_pos_xdir,
-                self.col_pos_ydir,
-            )
+        self.column_2_geometry[:] = (
+            self.column_length,
+            self.column_width,
+            self.col_pos_xdir,
+            self.col_pos_ydir,
         )
 
     def update_column_1_axial_loads(
@@ -290,13 +294,13 @@ class CombinedFootingAnalysis:
             Represents the wind axial load. Downward forces are positive. Negative for uplift.
             (default unit = kN), by default 0kN
         """
-        self.permanent_axial_load = permanent_axial_load
-        self.imposed_axial_load = imposed_axial_load
-        self.wind_axial_load = wind_axial_load
         # data validation for inputs
         assert_number(permanent_axial_load, "Permanent Axial Loads")
         assert_number(imposed_axial_load, "Imposed Axial Loads")
         assert_number(wind_axial_load, "Wind Axial Loads")
+        self.permanent_axial_load = permanent_axial_load
+        self.imposed_axial_load = imposed_axial_load
+        self.wind_axial_load = wind_axial_load
 
         self.column_1_axial_loads.clear()
         self.column_1_axial_loads.extend(
@@ -328,9 +332,6 @@ class CombinedFootingAnalysis:
             Positive loads act from left to right while negative loads loads act from right to
             left.(default unit = kN), by default 0
         """
-        self.permanent_horizontal_load_xdir = permanent_horizontal_load_xdir
-        self.imposed_horizontal_load_xdir = imposed_horizontal_load_xdir
-        self.wind_horizontal_load_xdir = wind_horizontal_load_xdir
         # data validation for inputs
         assert_number(
             permanent_horizontal_load_xdir, "Permanent Horizontal loads in X direction"
@@ -339,6 +340,9 @@ class CombinedFootingAnalysis:
             imposed_horizontal_load_xdir, "Imposed Horizontal loads in X direction"
         )
         assert_number(wind_horizontal_load_xdir, "Wind Horizontal loads in X direction")
+        self.permanent_horizontal_load_xdir = permanent_horizontal_load_xdir
+        self.imposed_horizontal_load_xdir = imposed_horizontal_load_xdir
+        self.wind_horizontal_load_xdir = wind_horizontal_load_xdir
 
         self.column_1_horizontal_loads_xdir.clear()
         self.column_1_horizontal_loads_xdir.extend(
@@ -374,9 +378,6 @@ class CombinedFootingAnalysis:
             Positive loads act from bottom to top while negative loads loads act from top to bottom.
             (default unit = kN), by default 0
         """
-        self.permanent_horizontal_load_ydir = permanent_horizontal_load_ydir
-        self.imposed_horizontal_load_ydir = imposed_horizontal_load_ydir
-        self.wind_horizontal_load_ydir = wind_horizontal_load_ydir
         # data validation for inputs
         assert_number(
             permanent_horizontal_load_ydir, "Permanent Horizontal loads in Y direction"
@@ -385,6 +386,9 @@ class CombinedFootingAnalysis:
             imposed_horizontal_load_ydir, "Imposed Horizontal loads in Y direction"
         )
         assert_number(wind_horizontal_load_ydir, "Wind Horizontal loads in Y direction")
+        self.permanent_horizontal_load_ydir = permanent_horizontal_load_ydir
+        self.imposed_horizontal_load_ydir = imposed_horizontal_load_ydir
+        self.wind_horizontal_load_ydir = wind_horizontal_load_ydir
 
         self.column_1_horizontal_loads_ydir.clear()
         self.column_1_horizontal_loads_ydir.extend(
@@ -420,13 +424,13 @@ class CombinedFootingAnalysis:
             Positive moments act from left to right while negative moments acts from right to
             left (default unit = kNm), by default 0
         """
-        self.permanent_moment_xdir = permanent_moment_xdir
-        self.imposed_moment_xdir = imposed_moment_xdir
-        self.wind_moments_xdir = wind_moments_xdir
         # data validation for inputs
         assert_number(permanent_moment_xdir, "Permanent moments in X direction")
         assert_number(imposed_moment_xdir, "Imposed moments in X direction")
         assert_number(wind_moments_xdir, "Wind moments in X direction")
+        self.permanent_moment_xdir = permanent_moment_xdir
+        self.imposed_moment_xdir = imposed_moment_xdir
+        self.wind_moments_xdir = wind_moments_xdir
 
         self.column_1_moments_xdir.clear()
         self.column_1_moments_xdir.extend(
@@ -459,13 +463,13 @@ class CombinedFootingAnalysis:
             bottom to top while negative moments acts from top to bottom (default unit = kNm),
             by default 0
         """
-        self.permanent_moment_ydir = permanent_moment_ydir
-        self.imposed_moment_ydir = imposed_moment_ydir
-        self.wind_moments_ydir = wind_moments_ydir
         # data validation for inputs
         assert_number(permanent_moment_ydir, "Permanent moments in Y direction")
         assert_number(imposed_moment_ydir, "Imposed moments in Y direction")
         assert_number(wind_moments_ydir, "Wind moments in Y direction")
+        self.permanent_moment_ydir = permanent_moment_ydir
+        self.imposed_moment_ydir = imposed_moment_ydir
+        self.wind_moments_ydir = wind_moments_ydir
 
         self.column_1_moments_ydir.clear()
         self.column_1_moments_ydir.extend(
@@ -493,13 +497,13 @@ class CombinedFootingAnalysis:
             Represents the wind axial load. Downward forces are positive. Negative for uplift.
             (default unit = kN), by default 0kN
         """
-        self.permanent_axial_load = permanent_axial_load
-        self.imposed_axial_load = imposed_axial_load
-        self.wind_axial_load = wind_axial_load
         # data validation for inputs
         assert_number(permanent_axial_load, "Permanent Axial Loads")
         assert_number(imposed_axial_load, "Imposed Axial Loads")
         assert_number(wind_axial_load, "Wind Axial Loads")
+        self.permanent_axial_load = permanent_axial_load
+        self.imposed_axial_load = imposed_axial_load
+        self.wind_axial_load = wind_axial_load
 
         self.column_2_axial_loads.clear()
         self.column_2_axial_loads.extend(
@@ -531,9 +535,6 @@ class CombinedFootingAnalysis:
             Positive loads act from left to right while negative loads loads act from right to left.
             (default unit = kN), by default 0
         """
-        self.permanent_horizontal_load_xdir = permanent_horizontal_load_xdir
-        self.imposed_horizontal_load_xdir = imposed_horizontal_load_xdir
-        self.wind_horizontal_load_xdir = wind_horizontal_load_xdir
         # data validation for inputs
         assert_number(
             permanent_horizontal_load_xdir, "Permanent Horizontal loads in X direction"
@@ -542,6 +543,9 @@ class CombinedFootingAnalysis:
             imposed_horizontal_load_xdir, "Imposed Horizontal loads in X direction"
         )
         assert_number(wind_horizontal_load_xdir, "Wind Horizontal loads in X direction")
+        self.permanent_horizontal_load_xdir = permanent_horizontal_load_xdir
+        self.imposed_horizontal_load_xdir = imposed_horizontal_load_xdir
+        self.wind_horizontal_load_xdir = wind_horizontal_load_xdir
 
         self.column_2_horizontal_loads_xdir.clear()
         self.column_2_horizontal_loads_xdir.extend(
@@ -577,9 +581,6 @@ class CombinedFootingAnalysis:
             Positive loads act from bottom to top while negative loads loads act from top to bottom.
             (default unit = kN), by default 0
         """
-        self.permanent_horizontal_load_ydir = permanent_horizontal_load_ydir
-        self.imposed_horizontal_load_ydir = imposed_horizontal_load_ydir
-        self.wind_horizontal_load_ydir = wind_horizontal_load_ydir
         # data validation for inputs
         assert_number(
             permanent_horizontal_load_ydir, "Permanent Horizontal loads in Y direction"
@@ -588,6 +589,9 @@ class CombinedFootingAnalysis:
             imposed_horizontal_load_ydir, "Imposed Horizontal loads in Y direction"
         )
         assert_number(wind_horizontal_load_ydir, "Wind Horizontal loads in Y direction")
+        self.permanent_horizontal_load_ydir = permanent_horizontal_load_ydir
+        self.imposed_horizontal_load_ydir = imposed_horizontal_load_ydir
+        self.wind_horizontal_load_ydir = wind_horizontal_load_ydir
 
         self.column_2_horizontal_loads_ydir.clear()
         self.column_2_horizontal_loads_ydir.extend(
@@ -605,7 +609,7 @@ class CombinedFootingAnalysis:
         wind_moments_xdir: float = 0,
     ):
         """
-        Updatess the second column moments along the X direction. This comprises of permanent,
+        Updates the second column moments along the X direction. This comprises permanent,
         imposed and wind moments
 
         Parameters
@@ -623,13 +627,13 @@ class CombinedFootingAnalysis:
             Positive moments act from left to right while negative moments acts from right to left
             (default unit = kNm), by default 0
         """
-        self.permanent_moment_xdir = permanent_moment_xdir
-        self.imposed_moment_xdir = imposed_moment_xdir
-        self.wind_moments_xdir = wind_moments_xdir
         # data validation for inputs
         assert_number(permanent_moment_xdir, "Permanent moments in X direction")
         assert_number(imposed_moment_xdir, "Imposed moments in X direction")
         assert_number(wind_moments_xdir, "Wind moments in X direction")
+        self.permanent_moment_xdir = permanent_moment_xdir
+        self.imposed_moment_xdir = imposed_moment_xdir
+        self.wind_moments_xdir = wind_moments_xdir
 
         self.column_2_moments_xdir.clear()
         self.column_2_moments_xdir.extend(
@@ -661,13 +665,13 @@ class CombinedFootingAnalysis:
             Positive moments act from bottom to top while negative moments acts from top to bottom
             (default unit = kNm), by default 0
         """
-        self.permanent_moment_ydir = permanent_moment_ydir
-        self.imposed_moment_ydir = imposed_moment_ydir
-        self.wind_moments_ydir = wind_moments_ydir
         # data validation for inputs
         assert_number(permanent_moment_ydir, "Permanent moments in Y direction")
         assert_number(imposed_moment_ydir, "Imposed moments in Y direction")
         assert_number(wind_moments_ydir, "Wind moments in Y direction")
+        self.permanent_moment_ydir = permanent_moment_ydir
+        self.imposed_moment_ydir = imposed_moment_ydir
+        self.wind_moments_ydir = wind_moments_ydir
 
         self.column_2_moments_ydir.clear()
         self.column_2_moments_ydir.extend(
@@ -683,8 +687,7 @@ class CombinedFootingAnalysis:
         consider_self_weight: bool = True,
     ):
         """
-        Calculates the foundation self weight which includes the soil weight above the foundation
-        in order terms surchage loads and also the self weight of the concrete base.
+        Calculates the foundation and soil surcharge load intensities per unit area.
 
         Parameters
         ----------
@@ -696,42 +699,35 @@ class CombinedFootingAnalysis:
             500mm, If this value should not be included in the calculations, then this parameter
             should be explicitly set to zero, by default 500mm
         soil_unit_weight : float, optional
-            The default unit weight of the soil is 18kN/mm^3. (default unit kN/mm^3).
+            Soil unit weight in kN/m^3. The default value is 18 kN/m^3.
         concrete_unit_weight : float, optional
-            The default unit weight of the concrete is 24kN/mm^3 (default unit kN/mm^3).
+            Concrete unit weight in kN/m^3. The default value is 24 kN/m^3.
         consider_self_weight : Bool, optional
-            If True, self weight would be added if False, self weight wont be considered
+            If true, include concrete self-weight intensity in the returned values.
 
         Returns
         -------
-        list
-            self weight : float
-            soil weight : float
+        list of float
+            Two load intensities in kN/m^2: concrete self-weight intensity first
+            (zero when ``consider_self_weight`` is false), followed by the soil
+            surcharge intensity.
         """
-        assert_number(foundation_thickness, "foundation_thickness")
-        assert_number(soil_depth_abv_foundation, "soil_depth_abv_foundation")
-        assert_number(soil_unit_weight, "soil_unit_weight")
-        assert_number(concrete_unit_weight, "concrete_unit_weight")
+        assert_nonnegative_finite_number(foundation_thickness, "foundation_thickness")
+        assert_nonnegative_finite_number(
+            soil_depth_abv_foundation, "soil_depth_abv_foundation"
+        )
+        assert_nonnegative_finite_number(soil_unit_weight, "soil_unit_weight")
+        assert_nonnegative_finite_number(concrete_unit_weight, "concrete_unit_weight")
+
+        # data validation for inputs
+        assert_input_limit(soil_unit_weight, 18, "Soil Unit Weight")
+        assert_input_limit(concrete_unit_weight, 0, "Concrete Unit Weight")
 
         self.foundation_thickness = foundation_thickness / 1000
         self.soil_depth_abv_foundation = soil_depth_abv_foundation / 1000
         self.soil_unit_weight = soil_unit_weight
         self.concrete_unit_weight = concrete_unit_weight
         self.consider_self_weight = consider_self_weight
-
-        # data validation for inputs
-        assert_input_limit(
-            foundation_thickness,
-            self.foundation_thickness * 1000,
-            "Pad foundation thickness",
-        )
-        assert_input_limit(
-            soil_depth_abv_foundation,
-            self.soil_depth_abv_foundation * 1000,
-            "Soil Depth Above Foundation",
-        )
-        assert_input_limit(soil_unit_weight, 18, "Soil Unit Weight")
-        assert_input_limit(concrete_unit_weight, 0, "Concrete Unit Weight")
 
         if self.consider_self_weight:
             foundation_self_weight = (
@@ -749,7 +745,11 @@ class CombinedFootingAnalysis:
             return list(foundation_loads)
 
     def plot_geometry(self, show_plot=True):
-        """Plots the geometry of the foundation, showing the column position relative to the pad base"""
+        """Plot the footing and both column footprints.
+
+        Returns the Plotly figure when ``show_plot`` is false; otherwise the
+        figure is displayed and the method returns ``None``.
+        """
         fig_plan = go.Figure()
         y = [0, 0, self.foundation_width, self.foundation_width, 0]
         x = [0, self.foundation_length, self.foundation_length, 0, 0]
@@ -984,7 +984,10 @@ class CombinedFootingAnalysis:
         float
             the eccentricity of the foundation in x direction units are in mm.
         """
-        ex = (self.total_moments_X_direction_sls() / self.total_force_Z_dir_sls()) - (
+        total_vertical_force = self.total_force_Z_dir_sls()
+        if total_vertical_force == 0:
+            raise ValueError("Eccentricity is undefined when total vertical force is zero.")
+        ex = (self.total_moments_X_direction_sls() / total_vertical_force) - (
             self.foundation_length / 2
         )
         return round(1000 * ex)
@@ -999,7 +1002,10 @@ class CombinedFootingAnalysis:
         float
             the eccentricity of the foundation in y direction units are in mm.
         """
-        ey = (self.total_moments_Y_direction_sls() / self.total_force_Z_dir_sls()) - (
+        total_vertical_force = self.total_force_Z_dir_sls()
+        if total_vertical_force == 0:
+            raise ValueError("Eccentricity is undefined when total vertical force is zero.")
+        ey = (self.total_moments_Y_direction_sls() / total_vertical_force) - (
             self.foundation_width / 2
         )
         return round(1000 * ey)
@@ -1115,8 +1121,8 @@ class CombinedFootingAnalysis:
 
         Returns
         -------
-        string
-            status of the foundation indicating pass or fail.
+        dict
+            Dictionary containing calculated result values and a status message.
         """
         minimum_pad_pressure = min(self.pad_base_pressures_sls())
         maximum_pad_pressure = max(self.pad_base_pressures_sls())
@@ -1213,7 +1219,7 @@ class CombinedFootingAnalysis:
 
     def minimum_area_required(self):
         """
-        Calculates the minimuma area required for the foundation without considering imposed moments.
+        Calculates the minimum area required for the foundation without considering imposed moments.
 
         Returns
         -------
@@ -1236,28 +1242,40 @@ class CombinedFootingAnalysis:
 
     def foundation_geometry_optimizer(self):
         """
-        Calculates the optimal foundation based on the inputed loads. This is an attempt to help
+        Calculates a foundation geometry suggestion based on the input loads. This is intended to help
         the user reduce the amount of design base pressure by suggesting the best possible geometry.
         The user can choose to accept or reject this suggestion.
 
         Returns
         -------
-        Col_1_pos_xdir : float
-            The best distance for the first column based on the inputed length along x direction.
-        Col_2_pos_xdir : float
-            The best distance for the second column based on the inputed length along x direction.
-        Col_y
-            The best distance for the second column based on the inputed length along y direction.
+        list of float or str
+            Suggested column-centre positions in metres, ordered as column 1 x,
+            column 2 x, and shared y. Returns an explanatory string if no
+            geometry can be found.
         """
         try:
             x = self.foundation_length
             y = self.foundation_width
-            col1_pos_xdir = np.arange(0, x - self.spacing_btwn_columns, 0.005)
-            col2_pos_xdir = np.arange(0 + self.spacing_btwn_columns, x, 0.005)
+            step = 0.005
+            column_1_length = self.column_1_geometry[0]
+            column_1_width = self.column_1_geometry[1]
+            column_2_length = self.column_2_geometry[0]
+            column_2_width = self.column_2_geometry[1]
+            center_spacing = max(
+                self.spacing_btwn_columns,
+                (column_1_length + column_2_length) / 2 + step,
+            )
+            col1_pos_xdir = np.arange(
+                column_1_length / 2,
+                x - center_spacing - column_2_length / 2,
+                step,
+            )
+            col2_pos_xdir = col1_pos_xdir + center_spacing
             col_x1 = col1_pos_xdir.size
             col_x2 = col2_pos_xdir.size
             column_positions = list(map(list, zip(col1_pos_xdir, col2_pos_xdir)))
-            column_positions_ydir = np.arange(0, y, 0.005)
+            min_column_y = max(column_1_width, column_2_width) / 2
+            column_positions_ydir = np.arange(min_column_y, y - min_column_y, step)
             col_y = column_positions_ydir.size
             ex_keys = []
             ey_keys = []
@@ -1390,8 +1408,9 @@ class CombinedFootingAnalysis:
 
         Returns
         -------
-        Plot
-            Plotly plots showing the directions on the columns.
+        plotly.graph_objs.Figure or None
+            The figure when ``show_plot`` is false; otherwise the plot is shown
+            and the method returns ``None``.
         """
         try:
             col1_pos_xdir = self.foundation_geometry_optimizer()[0]
@@ -1557,8 +1576,8 @@ class CombinedFootingAnalysis:
 
         Returns
         -------
-        float
-            sum of permanent,imposed and wind axial loads including foundation loads in kN
+        list
+            Factored axial loads for columns 1 and 2, in kN.
         """
         partial_factor_set = [
             self.uls_strength_factor_permanent,
@@ -1706,7 +1725,10 @@ class CombinedFootingAnalysis:
         float
             the eccentricity of the foundation in x direction units are in mm.
         """
-        ex = (self.total_moments_X_direction_uls() / self.total_force_Z_dir_uls()) - (
+        total_vertical_force = self.total_force_Z_dir_uls()
+        if total_vertical_force == 0:
+            raise ValueError("Eccentricity is undefined when total vertical force is zero.")
+        ex = (self.total_moments_X_direction_uls() / total_vertical_force) - (
             self.foundation_length / 2
         )
         return round(ex * 1000, 3)
@@ -1721,7 +1743,10 @@ class CombinedFootingAnalysis:
         float
             the eccentricity of the foundation in y direction units are in mm.
         """
-        ey = (self.total_moments_Y_direction_uls() / self.total_force_Z_dir_uls()) - (
+        total_vertical_force = self.total_force_Z_dir_uls()
+        if total_vertical_force == 0:
+            raise ValueError("Eccentricity is undefined when total vertical force is zero.")
+        ey = (self.total_moments_Y_direction_uls() / total_vertical_force) - (
             self.foundation_width / 2
         )
         return round(ey * 1000, 3)
@@ -1908,23 +1933,23 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
         bar_diameterY: int = 16,
     ):
         """
-        Auxilliary class that initializes combined foundation object for design.
+        Auxiliary class that initializes a combined footing design.
 
         Parameters
         ----------
         CombinedFootingAnalysis : Class
-            Main class for combined foundation analysis
-        fck : float, default - 25
+            An initialized combined footing analysis object.
+        fck : float, default 25
             Characteristic compressive cylinder strength in N/mm2.
             Accepted range of values [16,20,25,30,32,35,37,40,45,55]
-        fyk : float, default - 460
+        fyk : float, default 460
             Characteristic yield strength of reinforcement in N/mm2
-        concrete_cover : float, default - 30
+        concrete_cover : float, default 30
             Nominal cover to foundation in mm
-        bar_diameterX : int, default - 16
+        bar_diameterX : int, default 16
             Assumed bar diameter of the foundation in the x direction in mm.
             Accepted range of values [8,10,12,16,20,25,32,40]
-        bar_diameterY : int, default - 16
+        bar_diameterY : int, default 16
             Assumed bar diameter of the foundation in the y direction in mm.
             Accepted range of values [8,10,12,16,20,25,32,40]
         """
@@ -2289,10 +2314,8 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
 
         Returns
         -------
-        Negative Bending Moment : float
-            design bending moment in x direction (default unit - kNm)
-        Positive Bending Moment : float
-            design bending moment in x direction (default unit - kNm)
+        list of float
+            Negative and positive design bending moments in kN m, in that order.
         """
         foundation = self.__loading_diagrams_X_dir()
         foundation.analyse()
@@ -2326,10 +2349,8 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
 
         Returns
         -------
-        Negative Bending Moment : float
-            design bending moment in x direction (default unit - kNm)
-        Positive Bending Moment : float
-            design bending moment in x direction (default unit - kNm)
+        list of float
+            Negative and positive design bending moments in kN m, in that order.
         """
         foundation = self.__loading_diagrams_Y_dir()
         foundation.analyse()
@@ -2460,8 +2481,8 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
 
         Returns
         -------
-        float
-            area of steel required in the x direction. (default unit mm2/m)
+        dict
+            Required reinforcement area per metre for both columns and compression-reinforcement status.
         """
         Med = np.array(self.get_design_moment_X())
         area_required_per_m = np.ones(2)
@@ -2499,8 +2520,9 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
 
         Returns
         -------
-        list
-            Reinforcement provision, steel diameter, steel class, area provided.
+        list of list
+            One ``[steel_class, bar_diameter, spacing, provided_area]`` list per
+            column. Diameters and spacing are in mm; area is in mm^2/m.
         """
         # In developing the web front end version of this code there would be a combobox
         # that includes
@@ -2522,8 +2544,8 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
 
         Returns
         -------
-        string
-            Formatted string showing steel diameter, steel class, spacing and area provided.
+        dict
+            Provided reinforcement details and a status message.
         """
         # In developing the web front end version of this code there would be a combobox that
         # includes the bar diameters and equivalent reinforcement
@@ -2560,8 +2582,8 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
 
         Returns
         -------
-        string
-            Formatted string showing steel diameter, steel class, spacing and area provided.
+        dict
+            Dictionary containing calculated result values and a status message.
         """
         # In developing the web front end version of this code there would be a combobox that
         # includes the bar diameters and equivalent reinforcement
@@ -2598,8 +2620,8 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
 
         Returns
         -------
-        float
-            area of steel required in the y direction. (default unit mm2/m)
+        dict
+            Required reinforcement area per metre for both columns and compression-reinforcement status.
         """
         Med = np.array(self.get_design_moment_Y())
         area_required_per_m = np.ones(2)
@@ -2636,8 +2658,9 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
 
         Returns
         -------
-        list
-            Reinforcement provision, steel diameter, steel class, area provided.
+        list of list
+            One ``[steel_class, bar_diameter, spacing, provided_area]`` list per
+            column. Diameters and spacing are in mm; area is in mm^2/m.
         """
         # In developing the web front end version of this code there would be a
         # combobox that includes the bar diameters and equivalent reinforcement
@@ -2656,8 +2679,8 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
 
         Returns
         -------
-        string
-            Formatted string showing steel diameter, steel class, spacing and area provided.
+        dict
+            Dictionary containing calculated result values and a status message.
         """
         # In developing the web front end version of this code there would be a combobox that
         # includes the bar diameters and equivalent reinforcement
@@ -2694,8 +2717,8 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
 
         Returns
         -------
-        string
-            Formatted string showing steel diameter, steel class, spacing and area provided.
+        dict
+            Dictionary containing calculated result values and a status message.
         """
         # In developing the web front end version of this code there would be a combobox that
         # includes the bar diameters and equivalent reinforcement
@@ -2733,9 +2756,8 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
 
         Returns
         -------
-        string
-            formatted string showing the Design shear resistance and design shear force for
-            the x direction.
+        dict
+            Dictionary containing calculated result values and a status message.
         """
         design_shear_force = self.get_design_shear_force_X()
         as_prov_bot = self.__reinforcement_calculations_X_dir()[1]
@@ -2765,9 +2787,8 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
 
         Returns
         -------
-        string
-            formatted string showing the Design shear resistance and design shear force
-            for the Y direction.
+        dict
+            Dictionary containing calculated result values and a status message.
         """
         design_shear_force = self.get_design_shear_force_Y()
         as_prov_top = self.__reinforcement_calculations_Y_dir()[1]
@@ -2792,12 +2813,9 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
 
         Returns
         -------
-        vrd_max : float
-            Maximum punching shear resistance according to cl.6.4.5(3)  of the Eurocode 2 in N/mm2
-        vrd_c : float
-            Design punching shear resistance according to exp.6.47 of the Eurocode 2 in N/mm2
-        vrd_c_1d : float
-            Design punching shear resistance at 1d according to exp.6.50 of the Eurocode 2 in N/mm2
+        list of float
+            Punching shear resistance values in N/mm^2, ordered as maximum
+            resistance, basic design resistance, and resistance at 1d.
         """
         strength_reduction_factor = 0.6 * (1 - self.fck / 250)
         average_depth = np.average([self.dy, self.dx])
@@ -2823,10 +2841,10 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
 
         Parameter
         ---------
-        beta : float, default - 0
-            Punching shear stress factor according to (fig 6.21N). This is used to override
-            the program's calculated punching shear stress factor. if not called beta is
-            calculated using description in expression 6.51 of the design code.
+        beta : float, default 0
+            Optional override from the supported values 1.15, 1.4, or 1.5.
+            Other values reset the stored factor to 1. The calculated factor is
+            used when this method is not called.
 
         Returns
         -------
@@ -2843,12 +2861,12 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
 
     def col_1_punching_shear_column_face(self):
         """
-        Calculates the punching shear at the column face and check for its adequacy.
+        Calculates the punching shear at the column face and checks its adequacy.
 
         Return
         ------
-        string
-            Maximum punching shear resistance in N/mm2 and design punching shear stress in N/mm2
+        dict
+            Dictionary containing calculated result values and a status message.
         """
         column_perimeter = 2 * (
             self.CombinedFootingAnalysis.column_1_geometry[0]
@@ -2885,12 +2903,13 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
 
     def col_1_punching_shear_check_1d(self):
         """
-        Calculates the punching shear at a distance 1d from the column one face and check for its adequacy.
+        Calculates the punching shear at a distance 1d from the face of column 1 and checks its adequacy.
 
         Return
         ------
-        string
-            maximum punching shear resistance in N/mm2 and design punching shear stress in N/mm2
+        dict or None
+            Calculated punching resistance values and status, or ``None`` when
+            the check cannot be evaluated for the current geometry.
         """
         average_depth = np.average([self.dy, self.dx])
         if (average_depth > self.CombinedFootingAnalysis.column_1_geometry[2]) or (
@@ -3078,12 +3097,13 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
 
     def col_1_punching_shear_check_2d(self):
         """
-        Calculates the punching shear at a distance 2d from the column one face and check for its adequacy.
+        Calculates the punching shear at a distance 2d from the face of column 1 and checks its adequacy.
 
         Return
         ------
-        string
-            maximum punching shear resistance in N/mm2 and design punching shear stress in N/mm2
+        dict or None
+            Calculated punching resistance values and status, or ``None`` when
+            the check cannot be evaluated for the current geometry.
         """
         average_depth = 2 * np.average([self.dy, self.dx])
         if (average_depth > self.CombinedFootingAnalysis.column_1_geometry[2]) or (
@@ -3270,12 +3290,12 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
 
     def col_2_punching_shear_column_face(self):
         """
-        Calculates the punching shear at the column two face and check for its adequacy.
+        Calculates the punching shear at the face of column 2 and checks its adequacy.
 
         Return
         ------
-        string
-            Maximum punching shear resistance in N/mm2 and design punching shear stress in N/mm2
+        dict
+            Dictionary containing calculated result values and a status message.
         """
         column_perimeter = 2 * (
             self.CombinedFootingAnalysis.column_2_geometry[0]
@@ -3312,12 +3332,13 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
 
     def col_2_punching_shear_check_1d(self):
         """
-        Calculates the punching shear at a distance 1d from the column two face and check for its adequacy.
+        Calculates the punching shear at a distance 1d from the face of column 2 and checks its adequacy.
 
         Return
         ------
-        string
-            maximum punching shear resistance in N/mm2 and design punching shear stress in N/mm2
+        dict or None
+            Calculated punching resistance values and status, or ``None`` when
+            the check cannot be evaluated for the current geometry.
         """
         average_depth = np.average([self.dy, self.dx])
         if (average_depth > self.CombinedFootingAnalysis.column_2_geometry[2]) or (
@@ -3504,12 +3525,13 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
 
     def col_2_punching_shear_check_2d(self):
         """
-        Calculates the punching shear at a distance 2d from the column two face and check for its adequacy.
+        Calculates the punching shear at a distance 2d from the face of column 2 and checks its adequacy.
 
         Return
         ------
-        string
-            maximum punching shear resistance in N/mm2 and design punching shear stress in N/mm2
+        dict or None
+            Calculated punching resistance values and status, or ``None`` when
+            the check cannot be evaluated for the current geometry.
         """
         average_depth = 2 * np.average([self.dy, self.dx])
         if (average_depth > self.CombinedFootingAnalysis.column_2_geometry[2]) or (

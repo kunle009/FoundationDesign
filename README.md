@@ -131,10 +131,11 @@ If you want to install the `FoundationDesign` package, you run this one-liner:
 
     pip install FoundationDesign
 
-**NOTE**: You need Python 3 to install this package (you may need to write `pip3` instead of `pip`).
+**NOTE**: FoundationDesign 0.1.3 requires Python 3.10 or newer. CI tests Python
+3.10 through 3.15.
 
 The library dependencies are listed in the file `requirements.txt`, but you only need to look at them if you clone the repository.
-If you install the package via `pip`, the listed dependencies should be installed automatically. You need a minimum of python version 3.8 to use this library.
+If you install the package via `pip`, the listed dependencies should be installed automatically. This release requires Python 3.10 or later; CI covers Python 3.10 through 3.15.
 
 ## Future Works
 
