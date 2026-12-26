@@ -26,6 +26,7 @@
 - Made setup metadata read README and requirements files relative to `setup.py`.
 - Normalized the distribution name to lowercase so PyPI accepts the generated
   release filenames.
+- Removed the obsolete draft-PDF GitHub Actions workflow.
 - Updated package metadata, README, and Sphinx release version to 0.1.3.
 
 ### Tests
