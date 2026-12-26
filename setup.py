@@ -7,7 +7,8 @@ long_description = (project_dir / "README.md").read_text(encoding="utf-8")
 requirements = (project_dir / "requirements.txt").read_text(encoding="utf-8").splitlines()
 
 setup(
-    name="FoundationDesign",
+    # PyPI requires filenames to use the normalized (lowercase) project name.
+    name="foundationdesign",
     packages=["FoundationDesign"],
     version="0.1.3",
     author="Kunle Yusuf",
