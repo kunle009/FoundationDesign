@@ -30,7 +30,7 @@ footings. Typical tasks include assigning foundation and column loads, checking
 bearing pressure and required area, plotting force diagrams, and checking
 reinforcement, transverse shear, punching shear, and sliding.
 
-Pile caps and raft foundations are not yet implemented in the Python package.
+Pile caps currently being implemented in the Python package.
 
 ## Units
 
