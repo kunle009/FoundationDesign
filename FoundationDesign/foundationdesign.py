@@ -1919,7 +1919,7 @@ class padFoundationDesign(PadFoundation):
                     - self.PadFoundation.column_length / 2
                     - average_depth
                 )
-                + 0.5 * (self.PadFoundation.foundation_length + 2 * average_depth)
+                + 0.5 * (self.PadFoundation.column_length + 2 * average_depth)
             )
             * cx
             / self.PadFoundation.foundation_width
@@ -1930,7 +1930,7 @@ class padFoundationDesign(PadFoundation):
                     - self.PadFoundation.column_width / 2
                     - average_depth
                 )
-                + 0.5 * (self.PadFoundation.foundation_width + 2 * average_depth)
+                + 0.5 * (self.PadFoundation.column_width + 2 * average_depth)
             )
             * cy
             / self.PadFoundation.foundation_length
@@ -2086,7 +2086,7 @@ class padFoundationDesign(PadFoundation):
                     - self.PadFoundation.column_length / 2
                     - 2 * average_depth
                 )
-                + 0.5 * (self.PadFoundation.foundation_length + 4 * average_depth)
+                + 0.5 * (self.PadFoundation.column_length + 4 * average_depth)
             )
             * cx
             / self.PadFoundation.foundation_width
@@ -2097,7 +2097,7 @@ class padFoundationDesign(PadFoundation):
                     - self.PadFoundation.column_width / 2
                     - 2 * average_depth
                 )
-                + 0.5 * (self.PadFoundation.foundation_width + 4 * average_depth)
+                + 0.5 * (self.PadFoundation.column_width + 4 * average_depth)
             )
             * cy
             / self.PadFoundation.foundation_length

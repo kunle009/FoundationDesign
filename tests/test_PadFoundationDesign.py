@@ -82,16 +82,16 @@ class PadFoundationDesignTestCase(unittest.TestCase):
             pad_foundation_design.punching_shear_check_1d(),
             {
                 "punching_shear_stress": 0.798,
-                "ved_design": 0.5876415001228639,
-                "status": "The maximum punching shear resistance of 0.798N/mm² exceeds the design punching shear stress of 0.588N/mm² - PASS!!!",
+                "ved_design": 0.6076736690258658,
+                "status": "The maximum punching shear resistance of 0.798N/mm² exceeds the design punching shear stress of 0.608N/mm² - PASS!!!",
             },
         )
         self.assertDictEqual(
             pad_foundation_design.punching_shear_check_2d(),
             {
-                "design_punching_shear_stress": 0.22247511396970102,
+                "design_punching_shear_stress": 0.25587621519941695,
                 "shear_resistance_max": 0.399,
-                "status": "The maximum punching shear resistance of 0.399N/mm² exceeds the design punching shear stress of 0.222N/mm² - PASS!!!",
+                "status": "The maximum punching shear resistance of 0.399N/mm² exceeds the design punching shear stress of 0.256N/mm² - PASS!!!",
             },
         )
 

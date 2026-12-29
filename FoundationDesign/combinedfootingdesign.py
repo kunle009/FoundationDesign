@@ -2952,7 +2952,7 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
                     )
                     + 0.5
                     * (
-                        self.CombinedFootingAnalysis.foundation_length
+                        self.CombinedFootingAnalysis.column_1_geometry[0]
                         + 2 * average_depth
                     )
                 )
@@ -2967,7 +2967,7 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
                     )
                     + 0.5
                     * (
-                        self.CombinedFootingAnalysis.foundation_width
+                        self.CombinedFootingAnalysis.column_1_geometry[1]
                         + 2 * average_depth
                     )
                 )
@@ -3145,7 +3145,7 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
                     )
                     + 0.5
                     * (
-                        self.CombinedFootingAnalysis.foundation_length
+                        self.CombinedFootingAnalysis.column_1_geometry[0]
                         + 2 * average_depth
                     )
                 )
@@ -3160,7 +3160,7 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
                     )
                     + 0.5
                     * (
-                        self.CombinedFootingAnalysis.foundation_width
+                        self.CombinedFootingAnalysis.column_1_geometry[1]
                         + 2 * average_depth
                     )
                 )
@@ -3241,8 +3241,9 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
                 / design_punching_shear_force
                 * self.CombinedFootingAnalysis.column_1_geometry[0]
             )
+            # average_depth is 2d here, the stress acts on the depth d
             ved = (design_punching_shear_force_eff * 1000) / (
-                perimeter_length * average_depth * 1000000
+                perimeter_length * np.average([self.dy, self.dx]) * 1000000
             )
             if (
                 self.CombinedFootingAnalysis.eccentricity_X_direction_uls() == 0
@@ -3380,7 +3381,7 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
                     )
                     + 0.5
                     * (
-                        self.CombinedFootingAnalysis.foundation_length
+                        self.CombinedFootingAnalysis.column_2_geometry[0]
                         + 2 * average_depth
                     )
                 )
@@ -3395,7 +3396,7 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
                     )
                     + 0.5
                     * (
-                        self.CombinedFootingAnalysis.foundation_width
+                        self.CombinedFootingAnalysis.column_2_geometry[1]
                         + 2 * average_depth
                     )
                 )
@@ -3573,7 +3574,7 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
                     )
                     + 0.5
                     * (
-                        self.CombinedFootingAnalysis.foundation_length
+                        self.CombinedFootingAnalysis.column_2_geometry[0]
                         + 2 * average_depth
                     )
                 )
@@ -3588,7 +3589,7 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
                     )
                     + 0.5
                     * (
-                        self.CombinedFootingAnalysis.foundation_width
+                        self.CombinedFootingAnalysis.column_2_geometry[1]
                         + 2 * average_depth
                     )
                 )
@@ -3669,8 +3670,9 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
                 / design_punching_shear_force
                 * self.CombinedFootingAnalysis.column_2_geometry[0]
             )
+            # average_depth is 2d here, the stress acts on the depth d
             ved = (design_punching_shear_force_eff * 1000) / (
-                perimeter_length * average_depth * 1000000
+                perimeter_length * np.average([self.dy, self.dx]) * 1000000
             )
             if (
                 self.CombinedFootingAnalysis.eccentricity_X_direction_uls() == 0
