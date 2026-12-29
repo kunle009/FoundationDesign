@@ -2974,7 +2974,11 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
                 * cy
                 / self.CombinedFootingAnalysis.foundation_length
             )
-            area = (2 * (c1 + c2) * average_depth) + (math.pi * average_depth**2)
+            area = (
+                (c1 * c2)
+                + (2 * (c1 + c2) * average_depth)
+                + (math.pi * average_depth**2)
+            )
             perimeter_length = 2 * (c1 + c2) + 2 * (math.pi * average_depth)
             fdn_loads = self.foundation_loads(
                 self.CombinedFootingAnalysis.foundation_thickness * 1000,
@@ -3167,7 +3171,11 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
                 * cy
                 / self.CombinedFootingAnalysis.foundation_length
             )
-            area = (2 * (c1 + c2) * average_depth) + (math.pi * average_depth**2)
+            area = (
+                (c1 * c2)
+                + (2 * (c1 + c2) * average_depth)
+                + (math.pi * average_depth**2)
+            )
             perimeter_length = 2 * (c1 + c2) + 2 * (math.pi * average_depth)
             fdn_loads = self.foundation_loads(
                 self.CombinedFootingAnalysis.foundation_thickness * 1000,
@@ -3403,7 +3411,11 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
                 * cy
                 / self.CombinedFootingAnalysis.foundation_length
             )
-            area = (2 * (c1 + c2) * average_depth) + (math.pi * average_depth**2)
+            area = (
+                (c1 * c2)
+                + (2 * (c1 + c2) * average_depth)
+                + (math.pi * average_depth**2)
+            )
             perimeter_length = 2 * (c1 + c2) + 2 * (math.pi * average_depth)
             fdn_loads = self.foundation_loads(
                 self.CombinedFootingAnalysis.foundation_thickness * 1000,
@@ -3596,7 +3608,11 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
                 * cy
                 / self.CombinedFootingAnalysis.foundation_length
             )
-            area = (2 * (c1 + c2) * average_depth) + (math.pi * average_depth**2)
+            area = (
+                (c1 * c2)
+                + (2 * (c1 + c2) * average_depth)
+                + (math.pi * average_depth**2)
+            )
             perimeter_length = 2 * (c1 + c2) + 2 * (math.pi * average_depth)
             fdn_loads = self.foundation_loads(
                 self.CombinedFootingAnalysis.foundation_thickness * 1000,
