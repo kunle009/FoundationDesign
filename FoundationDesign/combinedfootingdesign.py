@@ -2952,7 +2952,7 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
                     )
                     + 0.5
                     * (
-                        self.CombinedFootingAnalysis.foundation_length
+                        self.CombinedFootingAnalysis.column_1_geometry[0]
                         + 2 * average_depth
                     )
                 )
@@ -2967,14 +2967,18 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
                     )
                     + 0.5
                     * (
-                        self.CombinedFootingAnalysis.foundation_width
+                        self.CombinedFootingAnalysis.column_1_geometry[1]
                         + 2 * average_depth
                     )
                 )
                 * cy
                 / self.CombinedFootingAnalysis.foundation_length
             )
-            area = (2 * (c1 + c2) * average_depth) + (math.pi * average_depth**2)
+            area = (
+                (c1 * c2)
+                + (2 * (c1 + c2) * average_depth)
+                + (math.pi * average_depth**2)
+            )
             perimeter_length = 2 * (c1 + c2) + 2 * (math.pi * average_depth)
             fdn_loads = self.foundation_loads(
                 self.CombinedFootingAnalysis.foundation_thickness * 1000,
@@ -3145,7 +3149,7 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
                     )
                     + 0.5
                     * (
-                        self.CombinedFootingAnalysis.foundation_length
+                        self.CombinedFootingAnalysis.column_1_geometry[0]
                         + 2 * average_depth
                     )
                 )
@@ -3160,14 +3164,18 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
                     )
                     + 0.5
                     * (
-                        self.CombinedFootingAnalysis.foundation_width
+                        self.CombinedFootingAnalysis.column_1_geometry[1]
                         + 2 * average_depth
                     )
                 )
                 * cy
                 / self.CombinedFootingAnalysis.foundation_length
             )
-            area = (2 * (c1 + c2) * average_depth) + (math.pi * average_depth**2)
+            area = (
+                (c1 * c2)
+                + (2 * (c1 + c2) * average_depth)
+                + (math.pi * average_depth**2)
+            )
             perimeter_length = 2 * (c1 + c2) + 2 * (math.pi * average_depth)
             fdn_loads = self.foundation_loads(
                 self.CombinedFootingAnalysis.foundation_thickness * 1000,
@@ -3241,8 +3249,9 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
                 / design_punching_shear_force
                 * self.CombinedFootingAnalysis.column_1_geometry[0]
             )
+            # average_depth is 2d here, the stress acts on the depth d
             ved = (design_punching_shear_force_eff * 1000) / (
-                perimeter_length * average_depth * 1000000
+                perimeter_length * np.average([self.dy, self.dx]) * 1000000
             )
             if (
                 self.CombinedFootingAnalysis.eccentricity_X_direction_uls() == 0
@@ -3380,7 +3389,7 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
                     )
                     + 0.5
                     * (
-                        self.CombinedFootingAnalysis.foundation_length
+                        self.CombinedFootingAnalysis.column_2_geometry[0]
                         + 2 * average_depth
                     )
                 )
@@ -3395,14 +3404,18 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
                     )
                     + 0.5
                     * (
-                        self.CombinedFootingAnalysis.foundation_width
+                        self.CombinedFootingAnalysis.column_2_geometry[1]
                         + 2 * average_depth
                     )
                 )
                 * cy
                 / self.CombinedFootingAnalysis.foundation_length
             )
-            area = (2 * (c1 + c2) * average_depth) + (math.pi * average_depth**2)
+            area = (
+                (c1 * c2)
+                + (2 * (c1 + c2) * average_depth)
+                + (math.pi * average_depth**2)
+            )
             perimeter_length = 2 * (c1 + c2) + 2 * (math.pi * average_depth)
             fdn_loads = self.foundation_loads(
                 self.CombinedFootingAnalysis.foundation_thickness * 1000,
@@ -3573,7 +3586,7 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
                     )
                     + 0.5
                     * (
-                        self.CombinedFootingAnalysis.foundation_length
+                        self.CombinedFootingAnalysis.column_2_geometry[0]
                         + 2 * average_depth
                     )
                 )
@@ -3588,14 +3601,18 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
                     )
                     + 0.5
                     * (
-                        self.CombinedFootingAnalysis.foundation_width
+                        self.CombinedFootingAnalysis.column_2_geometry[1]
                         + 2 * average_depth
                     )
                 )
                 * cy
                 / self.CombinedFootingAnalysis.foundation_length
             )
-            area = (2 * (c1 + c2) * average_depth) + (math.pi * average_depth**2)
+            area = (
+                (c1 * c2)
+                + (2 * (c1 + c2) * average_depth)
+                + (math.pi * average_depth**2)
+            )
             perimeter_length = 2 * (c1 + c2) + 2 * (math.pi * average_depth)
             fdn_loads = self.foundation_loads(
                 self.CombinedFootingAnalysis.foundation_thickness * 1000,
@@ -3669,8 +3686,9 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
                 / design_punching_shear_force
                 * self.CombinedFootingAnalysis.column_2_geometry[0]
             )
+            # average_depth is 2d here, the stress acts on the depth d
             ved = (design_punching_shear_force_eff * 1000) / (
-                perimeter_length * average_depth * 1000000
+                perimeter_length * np.average([self.dy, self.dx]) * 1000000
             )
             if (
                 self.CombinedFootingAnalysis.eccentricity_X_direction_uls() == 0
