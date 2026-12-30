@@ -72,12 +72,21 @@ def bending_reinforcement(
         ``area_of_steel`` is the required steel area in mm^2;
         ``compression_status`` is ``None`` when compression reinforcement is
         not required, or a status message otherwise.
+
+    Raises
+    ------
+    ValueError
+        If the section is too small for the moment (K above 0.283).
     """
     compression_status = None
     depth = depth * 1000
     k = (m * 10**6) / (fck * length * (depth**2.0))
     if k > 0.167:
         compression_status = "Compression Reinforcement required, design out of scope"
+    if 0.882 * k > 0.25:
+        raise ValueError(
+            f"The section is too small for the design moment (K = {k:.3f}). Increase the depth."
+        )
     la = 0.5 + math.sqrt(0.25 - (0.882 * k))
     if la >= 0.95:
         la = 0.95
@@ -153,6 +162,7 @@ def shear_stress_check_1d(d: float, px: float, fck: float):
     float
         resistance of members without shear reinforcement in MPa
     """
+    fck = min(fck, 50)  # UK NA to 3.1.2(2)P
     k = min((1 + math.sqrt(200 / d)), 2)
     p1 = min(px, 0.02)
     vrd_c = max(
@@ -162,7 +172,24 @@ def shear_stress_check_1d(d: float, px: float, fck: float):
 
 
 def column_punching_coefficient_k(column_ratio: float):
-    """Interpolate coefficient k for a rectangular loaded-area side ratio from 0.5 to 3."""
+    """
+    Interpolates coefficient k for a rectangular loaded area (Table 6.1).
+
+    Parameters
+    ----------
+    column_ratio : float
+        Ratio c1 / c2 of the column sides, from 0.5 to 3.
+
+    Returns
+    -------
+    float
+        Coefficient k from Table 6.1.
+
+    Raises
+    ------
+    ValueError
+        If ``column_ratio`` is outside 0.5 to 3.
+    """
     x = np.array([0.5, 1, 2, 3])
     y = np.array([0.45, 0.6, 0.7, 0.8])
     if column_ratio < np.min(x) or column_ratio > np.max(x):
@@ -188,6 +215,11 @@ def reinforcement_provision(assteel, fy):
     list
         ``[steel_class, bar_diameter, spacing, provided_area]``. The diameter and
         spacing are in mm; the provided area is in mm^2/m.
+
+    Raises
+    ------
+    ValueError
+        If ``fy`` is more than 600 N/mm2.
     """
     if fy <= 250:
         t = "R"
@@ -195,8 +227,10 @@ def reinforcement_provision(assteel, fy):
         t = "Y"
     elif fy > 410 and fy <= 460:
         t = "T"
-    elif fy > 460 and fy <= 500:
+    elif fy > 460 and fy <= 600:
         t = "H"
+    else:
+        raise ValueError(f"fyk should not exceed 600 N/mm2 (EC2 cl. 3.2.2(3)), not {fy}")
     if assteel <= 402:
         rd = "8mm"
         dia = 8.00
@@ -232,3 +266,371 @@ def reinforcement_provision(assteel, fy):
     sv = float(n)
     asteel_provided = round(area * (1000 / sv))
     return [t, rd, sv, asteel_provided]
+
+
+
+def provided_steel_status(area_provided: float, area_required: float):
+    """
+    Compares a user-provided steel area with the required area.
+
+    Parameters
+    ----------
+    area_provided : float
+        Steel area chosen by the user in mm2/m.
+    area_required : float
+        Required steel area in mm2/m.
+
+    Returns
+    -------
+    str
+        Status message ending in PASS or FAIL.
+    """
+    if area_provided >= area_required:
+        return f"The area provided of {area_provided:g}mm\u00b2/m meets the required area of {area_required:g}mm\u00b2/m - PASS!!!"
+    return f"The area provided of {area_provided:g}mm\u00b2/m is less than the required area of {area_required:g}mm\u00b2/m - FAIL!!!"
+
+
+# Punching shear (BS EN 1992-1-1 cl. 6.4 and UK National Annex).
+def _punching_region(column: tuple, a: float, bounds: tuple):
+    """
+    Integrates the region within distance ``a`` of the column, limited to a rectangle.
+
+    Parameters
+    ----------
+    column : tuple
+        Column outline (x1, x2, y1, y2) in m.
+    a : float
+        Distance from the column face in m.
+    bounds : tuple
+        Rectangle (xmin, xmax, ymin, ymax) in m.
+
+    Returns
+    -------
+    tuple of float
+        Area in m^2, then its first moments about the lines x = 0 and y = 0 in m^3.
+    """
+    x1, x2, y1, y2 = column
+    xmin, xmax, ymin, ymax = bounds
+    area = moment_x = moment_y = 0.0
+    for low, high in ((x1 - a, x1), (x1, x2), (x2, x2 + a)):
+        low, high = max(low, xmin), min(high, xmax)
+        if high <= low:
+            continue
+        step = (high - low) / 2000
+        x = low + step * (np.arange(2000) + 0.5)
+        dx = np.maximum(np.maximum(x1 - x, x - x2), 0.0)
+        h = np.sqrt(np.maximum(a**2 - dx**2, 0.0))
+        top, bottom = np.minimum(y2 + h, ymax), np.maximum(y1 - h, ymin)
+        height = np.maximum(top - bottom, 0.0)
+        area += float(np.sum(height) * step)
+        moment_x += float(np.sum(height * x) * step)
+        moment_y += float(np.sum(height * (top + bottom) / 2) * step)
+    return area, moment_x, moment_y
+
+
+def punching_area(column: tuple, a: float, bounds: tuple):
+    """
+    Calculates the area within distance ``a`` of the column, limited to a rectangle.
+
+    Parameters
+    ----------
+    column : tuple
+        Column outline (x1, x2, y1, y2) in m.
+    a : float
+        Distance from the column face in m.
+    bounds : tuple
+        Rectangle (xmin, xmax, ymin, ymax) in m.
+
+    Returns
+    -------
+    float
+        Area in m^2.
+    """
+    return _punching_region(column, a, bounds)[0]
+
+
+def _perimeter_segments(column: tuple, a: float, length: float, width: float):
+    """
+    Divides the part of the control perimeter inside the footing into short segments.
+
+    Parameters
+    ----------
+    column : tuple
+        Column outline (x1, x2, y1, y2) in m.
+    a : float
+        Distance from the column face in m.
+    length : float
+        Footing length in m.
+    width : float
+        Footing width in m.
+
+    Returns
+    -------
+    tuple of numpy.ndarray
+        Midpoints x, midpoints y and lengths of the segments in m.
+    """
+    x1, x2, y1, y2 = column
+    t = np.linspace(0, 1, 4001)
+    pieces = [
+        (x1 + t * (x2 - x1), np.full_like(t, y1 - a)),
+        (np.full_like(t, x2 + a), y1 + t * (y2 - y1)),
+        (x1 + t * (x2 - x1), np.full_like(t, y2 + a)),
+        (np.full_like(t, x1 - a), y1 + t * (y2 - y1)),
+    ]
+    for cx, cy, first in ((x2, y1, -0.5), (x2, y2, 0.0), (x1, y2, 0.5), (x1, y1, 1.0)):
+        angle = math.pi * (first + 0.5 * t)
+        pieces.append((cx + a * np.cos(angle), cy + a * np.sin(angle)))
+    segments = []
+    for x, y in pieces:
+        xm, ym = (x[:-1] + x[1:]) / 2, (y[:-1] + y[1:]) / 2
+        inside = (xm > 1e-9) & (xm < length - 1e-9) & (ym > 1e-9) & (ym < width - 1e-9)
+        dl = np.hypot(np.diff(x), np.diff(y))
+        segments.append((xm[inside], ym[inside], dl[inside]))
+    return tuple(np.concatenate(values) for values in zip(*segments))
+
+
+def punching_perimeter(column: tuple, a: float, length: float, width: float):
+    """
+    Calculates the length of the control perimeter that lies inside the footing.
+
+    Parameters
+    ----------
+    column : tuple
+        Column outline (x1, x2, y1, y2) in m.
+    a : float
+        Distance from the column face in m.
+    length : float
+        Footing length in m.
+    width : float
+        Footing width in m.
+
+    Returns
+    -------
+    float
+        Perimeter length in m.
+    """
+    return float(np.sum(_perimeter_segments(column, a, length, width)[2]))
+
+
+def punching_perimeter_moduli(column: tuple, a: float, length: float, width: float):
+    """
+    Calculates W1 of the control perimeter by integrating Exp. 6.40.
+
+    Only the part inside the footing is used, about its own centroid. For a complete
+    perimeter this equals Exp. 6.41.
+
+    Parameters
+    ----------
+    column : tuple
+        Column outline (x1, x2, y1, y2) in m.
+    a : float
+        Distance from the column face in m.
+    length : float
+        Footing length in m.
+    width : float
+        Footing width in m.
+
+    Returns
+    -------
+    tuple of float
+        W1 in m^2 for eccentricity in x and in y.
+    """
+    x, y, dl = _perimeter_segments(column, a, length, width)
+    total = np.sum(dl)
+    if total <= 0:
+        return 0.0, 0.0
+    return tuple(float(np.sum(np.abs(s - np.sum(s * dl) / total) * dl)) for s in (x, y))
+
+
+def punching_face_perimeter(column: tuple, length: float, width: float, d: float):
+    """
+    Calculates u0 for internal, edge and corner columns, clause 6.4.5(3).
+
+    Parameters
+    ----------
+    column : tuple
+        Column outline (x1, x2, y1, y2) in m.
+    length : float
+        Footing length in m.
+    width : float
+        Footing width in m.
+    d : float
+        Effective depth in m.
+
+    Returns
+    -------
+    float
+        Perimeter u0 in m.
+    """
+    x1, x2, y1, y2 = column
+    cx, cy = x2 - x1, y2 - y1
+    edge_x = x1 <= 1e-9 or x2 >= length - 1e-9
+    edge_y = y1 <= 1e-9 or y2 >= width - 1e-9
+    if edge_x and edge_y:
+        return min(3 * d, cx + cy)
+    if edge_x:
+        return min(cy + 3 * d, cy + 2 * cx)
+    if edge_y:
+        return min(cx + 3 * d, cx + 2 * cy)
+    return 2 * (cx + cy)
+
+
+def punching_shear_resistance(fck: float, d: float, rho: float):
+    """
+    Calculates the punching shear resistances.
+
+    At distance a from the column the resistance is vRd,c * 2d / a (Exp. 6.50).
+
+    Parameters
+    ----------
+    fck : float
+        Characteristic compressive cylinder strength in N/mm2, limited to 50 (UK NA to
+        3.1.2(2)P).
+    d : float
+        Effective depth in m.
+    rho : float
+        Longitudinal reinforcement ratio.
+
+    Returns
+    -------
+    list of float
+        Maximum resistance at the column face, vRd,c, and the enhanced value at 1d, in
+        N/mm2.
+    """
+    fck = min(fck, 50)  # UK NA to 3.1.2(2)P
+    vrd_max = 0.5 * 0.6 * (1 - fck / 250) * 0.85 * fck / 1.5
+    k = min(1 + math.sqrt(0.2 / d), 2)
+    vrd_c = max(
+        0.12 * k * (100 * min(rho, 0.02) * fck) ** (1 / 3),
+        0.035 * k**1.5 * fck**0.5,
+    )
+    return [vrd_max, vrd_c, 2 * vrd_c]
+
+
+def punching_shear_stress(
+    shear_force: float,
+    perimeter: float,
+    d: float,
+    a: float,
+    column_length: float,
+    column_width: float,
+    moment_xdir: float = 0,
+    moment_ydir: float = 0,
+    beta: float = 0,
+    moduli: tuple = None,
+):
+    """
+    Design punching shear stress on a control perimeter.
+
+    Parameters
+    ----------
+    shear_force : float
+        Reduced design shear force in kN, i.e. net of soil pressure or pile
+        reactions within the perimeter.
+    perimeter : float
+        Length of the control perimeter in m.
+    d : float
+        Effective depth in m.
+    a : float
+        Distance of the control perimeter from the column face in m.
+    column_length : float
+        Column size in the x direction in m.
+    column_width : float
+        Column size in the y direction in m.
+    moment_xdir : float, default 0
+        Design column moment in kNm giving eccentricity in x.
+    moment_ydir : float, default 0
+        Design column moment in kNm giving eccentricity in y.
+    beta : float, default 0
+        Fixed factor. 0 calculates it from Exp. 6.51, adding both axes linearly.
+    moduli : tuple, optional
+        W1 in m^2 for eccentricity in x and y, from ``punching_perimeter_moduli``.
+        Needed when the slab edge cuts the perimeter. When omitted, Exp. 6.41
+        for a complete perimeter is used.
+
+    Returns
+    -------
+    tuple
+        (stress in N/mm^2, beta used)
+    """
+    if perimeter <= 0 or shear_force <= 0:
+        return 0.0, 1.0
+    if not beta:
+        moment_force = 0.0
+        for axis, (moment, c1, c2) in enumerate(
+            (
+                (moment_xdir, column_length, column_width),
+                (moment_ydir, column_width, column_length),
+            )
+        ):
+            k = column_punching_coefficient_k(min(max(c1 / c2, 0.5), 3))
+            if moduli is None:
+                w = c1**2 / 2 + c1 * c2 + 2 * c2 * a + 4 * a**2 + math.pi * a * c1
+            else:
+                w = moduli[axis]
+            moment_force += k * abs(moment) * perimeter / w
+        beta = 1 + moment_force / shear_force
+    return float(beta * shear_force / (perimeter * d) / 1000), float(beta)
+
+
+def soil_pressure_relief(
+    column: tuple,
+    a: float,
+    length: float,
+    width: float,
+    total_force: float,
+    ex: float,
+    ey: float,
+    self_weight: float,
+):
+    """
+    Calculates the net upward soil force within a footing control perimeter.
+
+    The pressure varies linearly (BS EN 1997-1 clause 6.8), as for bending and shear.
+
+    Parameters
+    ----------
+    column : tuple
+        Column outline (x1, x2, y1, y2) in m.
+    a : float
+        Distance from the column face in m.
+    length : float
+        Footing length in m.
+    width : float
+        Footing width in m.
+    total_force : float
+        Factored vertical force on the base in kN.
+    ex : float
+        Eccentricity of the base reaction in x in m.
+    ey : float
+        Eccentricity of the base reaction in y in m.
+    self_weight : float
+        Factored footing plus soil load in kN/m^2.
+
+    Returns
+    -------
+    float
+        Net upward force in kN, not less than zero.
+
+    Raises
+    ------
+    ValueError
+        If the footing size is not positive or the resultant lies outside the footing.
+    """
+    if length <= 0 or width <= 0:
+        raise ValueError("Footing length and width must be positive")
+    if 2 * abs(ex) >= length or 2 * abs(ey) >= width:
+        raise ValueError("The resultant lies outside the footing")
+
+    area, moment_x, moment_y = _punching_region(column, a, (0.0, length, 0.0, width))
+    # integral of q = F/A * (1 + 12 ex (x - L/2) / L^2 + 12 ey (y - B/2) / B^2)
+    soil_force = (
+        total_force
+        / (length * width)
+        * (
+            area
+            + 12 * ex / length**2 * (moment_x - area * length / 2)
+            + 12 * ey / width**2 * (moment_y - area * width / 2)
+        )
+    )
+    return max(float(soil_force - self_weight * area), 0.0)

@@ -22,11 +22,17 @@ from FoundationDesign.datavalidation import (
     validate_column_footprint,
 )
 from FoundationDesign.concretedesignfunc import (
+    punching_perimeter,
+    punching_perimeter_moduli,
+    punching_face_perimeter,
+    punching_shear_resistance,
+    punching_shear_stress,
+    soil_pressure_relief,
     bending_reinforcement,
     minimum_steel,
     shear_stress_check_1d,
-    column_punching_coefficient_k,
     reinforcement_provision,
+    provided_steel_status,
 )
 
 
@@ -61,7 +67,7 @@ class PadFoundation:
         Calculates the area of the foundation.
     plot_geometry()
         Plots the geometry of the foundation, showing the column position relative to the pad base.
-    foundation_loads(foundation_thickness=300, soil_depth_abv_foundation=700, soil_unit_weight=18, concrete_unit_weight=24)
+    foundation_loads(foundation_thickness=300, soil_depth_abv_foundation=500, soil_unit_weight=18, concrete_unit_weight=24)
         Calculates the total load on the foundation due to surcharge loads and self weight of the pad base itself.
     column_axial_loads(permanent_axial_load=0, imposed_axial_load=0, wind_axial_load=0)
         Accepts permanent, imposed, and wind axial loads applied to the foundation.
@@ -72,7 +78,7 @@ class PadFoundation:
     column_moments_xdir(permanent_moment_xdir=0, imposed_moment_xdir=0, wind_moments_xdir=0):
         Accepts the column moments along the X direction. This comprises of permanent,imposed and wind moments
     column_moments_ydir(permanent_moment_ydir=0, imposed_moment_ydir=0, wind_moments_ydir=0):
-        Accepts the column moments along the X direction. This comprises of permanent,imposed and wind moments
+        Accepts the column moments along the Y direction. This comprises of permanent,imposed and wind moments
     total_force_X_dir_sls()
         Calculates the total force on the foundation in the x direction using the serviceability limit state combination.
     total_force_Y_dir_sls()
@@ -227,10 +233,18 @@ class PadFoundation:
         return self.foundation_length * self.foundation_width
 
     def plot_geometry(self, show_plot=True):
-        """Plot the footing and column footprint.
+        """
+        Plots the footing and column footprint.
 
-        Returns the Plotly figure when ``show_plot`` is false; otherwise the
-        figure is displayed and the method returns ``None``.
+        Parameters
+        ----------
+        show_plot : bool, default True
+            If True the figure is displayed, otherwise it is returned.
+
+        Returns
+        -------
+        plotly.graph_objs.Figure or None
+            The figure when ``show_plot`` is False, otherwise None.
         """
         fig_plan = go.Figure()
         y = [0, 0, self.foundation_width, self.foundation_width, 0]
@@ -330,7 +344,7 @@ class PadFoundation:
         Accepts the permanent, imposed, and wind axial loads applied to the column.
 
         Parameters
-        ---------
+        ----------
         permanent_axial_load : float, default 0
             Represents the permanent axial load. Downward forces are positive. Negative for uplift.
             (default unit = kN).
@@ -360,16 +374,16 @@ class PadFoundation:
         imposed and wind horizontal loads.
 
         Parameters
-        ---------
+        ----------
         permanent_horizontal_load_xdir : float, default 0
             Represents permanent horizontal loads acting in the x direction at the base of the column.
-            Positive loads act from left to right while negative loads loads act from right to left. (default unit = kN)
+            Positive loads act from left to right while negative loads act from right to left. (default unit = kN)
         imposed_horizontal_load_xdir : float, default 0
             Represents imposed horizontal loads acting in the x direction at the base of the column.
-            Positive loads act from left to right while negative loads loads act from right to left. (default unit = kN)
+            Positive loads act from left to right while negative loads act from right to left. (default unit = kN)
         wind_horizontal_load_xdir : float, default 0
             Represents wind horizontal loads acting in the x direction at the base of the column.
-            Positive loads act from left to right while negative loads loads act from right to left. (default unit = kN)
+            Positive loads act from left to right while negative loads act from right to left. (default unit = kN)
         """
 
         # data validation for inputs
@@ -395,16 +409,16 @@ class PadFoundation:
         imposed and wind horizontal loads.
 
         Parameters
-        ---------
+        ----------
         permanent_horizontal_load_ydir : float, default 0
             Represents permanent horizontal loads acting in the y direction at the base of the column.
-            Positive loads act from bottom to top while negative loads loads act from top to bottom. (default unit = kN)
+            Positive loads act from bottom to top while negative loads act from top to bottom. (default unit = kN)
         imposed_horizontal_load_ydir : float, default 0
             Represents imposed horizontal loads acting in the y direction at the base of the column.
-            Positive loads act from bottom to top while negative loads loads act from top to bottom. (default unit = kN)
+            Positive loads act from bottom to top while negative loads act from top to bottom. (default unit = kN)
         wind_horizontal_load_ydir : float, default 0
             Represents wind horizontal loads acting in the y direction at the base of the column.
-            Positive loads act from bottom to top while negative loads loads act from top to bottom. (default unit = kN)
+            Positive loads act from bottom to top while negative loads act from top to bottom. (default unit = kN)
         """
         # data validation for inputs
         assert_number(
@@ -598,10 +612,17 @@ class PadFoundation:
         -------
         float
             the eccentricity of the foundation in x direction units are in mm.
+
+        Raises
+        ------
+        ValueError
+            If the total vertical force is zero.
         """
         total_vertical_force = self.total_force_Z_dir_sls()
         if total_vertical_force == 0:
-            raise ValueError("Eccentricity is undefined when total vertical force is zero.")
+            raise ValueError(
+                "Eccentricity is undefined when total vertical force is zero."
+            )
         ex = (self.total_moments_X_direction_sls() / total_vertical_force) - (
             self.foundation_length / 2
         )
@@ -615,10 +636,17 @@ class PadFoundation:
         -------
         float
             the eccentricity of the foundation in y direction units are in mm.
+
+        Raises
+        ------
+        ValueError
+            If the total vertical force is zero.
         """
         total_vertical_force = self.total_force_Z_dir_sls()
         if total_vertical_force == 0:
-            raise ValueError("Eccentricity is undefined when total vertical force is zero.")
+            raise ValueError(
+                "Eccentricity is undefined when total vertical force is zero."
+            )
         ey = (self.total_moments_Y_direction_sls() / total_vertical_force) - (
             self.foundation_width / 2
         )
@@ -628,10 +656,18 @@ class PadFoundation:
         """
         Calculates the minimum area of base required.
 
+        The smallest square base, in 50mm steps, that keeps the pressure within the soil bearing
+        capacity without uplift is used.
+
         Returns
         -------
         float
             Minimum Area required in m2.
+
+        Raises
+        ------
+        ValueError
+            If no square base up to 20.45m wide is large enough.
         """
 
         for x, y in zip(np.arange(1, 20.5, 0.05), np.arange(1, 20.5, 0.05)):
@@ -647,7 +683,7 @@ class PadFoundation:
                 self.permanent_axial_load
                 + self.imposed_axial_load
                 + self.wind_axial_load
-                + ((x * x) * (fdn_loads[0] + fdn_loads[1]))
+                + ((x * y) * (fdn_loads[0] + fdn_loads[1]))
             )
             Mdx = (
                 (x * y * (fdn_loads[0] + fdn_loads[1]) * (x / 2))
@@ -675,12 +711,15 @@ class PadFoundation:
             )
             ex = Mdx / total_force_Z_direction - x / 2
             ey = Mdy / total_force_Z_direction - y / 2
-            lhs = total_force_Z_direction * (
-                (1 + ((6 * ex) / x) + ((6 * ey) / y)) / (x * y)
-            )
-            lower = self.soil_bearing_capacity - 10
-            if round(lhs) in range(lower, self.soil_bearing_capacity):
+            variation = 6 * abs(ex) / x + 6 * abs(ey) / y
+            maximum_pressure = total_force_Z_direction * (1 + variation) / (x * y)
+            # first size within the bearing capacity and without uplift
+            if maximum_pressure <= self.soil_bearing_capacity and variation <= 1:
                 break
+        else:
+            raise ValueError(
+                f"No square base up to {x}m satisfies the soil bearing capacity."
+            )
         minimum_area = x * y
         return round(minimum_area, 3)
 
@@ -798,9 +837,9 @@ class PadFoundation:
         """
         minimum_pad_pressure = min(self.pad_base_pressures_sls())
         maximum_pad_pressure = max(self.pad_base_pressures_sls())
-        if (minimum_pad_pressure <= self.soil_bearing_capacity) and (
-            maximum_pad_pressure <= self.soil_bearing_capacity
-        ):
+        if minimum_pad_pressure < 0:
+            status = "Fail - Negative base pressure: part of the base lifts off, so the linear pressures are not valid"
+        elif maximum_pad_pressure <= self.soil_bearing_capacity:
             status = "PASS - Presumed bearing capacity exceeds design base pressure"
         else:
             status = "Fail - Presumed bearing capacity lesser than design base pressure"
@@ -811,7 +850,19 @@ class PadFoundation:
         }
 
     def plot_base_pressures_sls(self, show_plot=True):
-        """Plots the foundation pressures at each corners of the foundation using the serviceability limit state combination."""
+        """
+        Plots the foundation pressures at each corners of the foundation using the serviceability limit state combination.
+
+        Parameters
+        ----------
+        show_plot : bool, default True
+            If True the figure is displayed, otherwise it is returned.
+
+        Returns
+        -------
+        plotly.graph_objs.Figure or None
+            The figure when ``show_plot`` is False, otherwise None.
+        """
         fig_plan = go.Figure()
 
         # length is in x direction, width in y direction
@@ -869,7 +920,7 @@ class PadFoundation:
     def total_force_X_dir_uls(self):
         """
         Calculates the total force on the foundation in the x direction using the ultimate limit state combination
-        of 1.35gk + 1.5qk + 0wk.
+        of 1.35gk + 1.5qk + 1.5wk.
 
         Returns
         -------
@@ -886,7 +937,7 @@ class PadFoundation:
     def total_force_Y_dir_uls(self):
         """
         Calculates the total force on the foundation in the y direction using the ultimate limit state combination
-        of 1.35gk + 1.5qk + 0wk.
+        of 1.35gk + 1.5qk + 1.5wk.
 
         Returns
         -------
@@ -902,7 +953,7 @@ class PadFoundation:
 
     def total_force_Z_dir_uls(self):
         """
-        Calculates the total axial force at ultimate limit states of 1.35gk + 1.5qk + 0wk
+        Calculates the total axial force at ultimate limit states of 1.35gk + 1.5qk + 1.5wk
         The foundation loads are converted to kN and added to the total axial loads from permanent,imposed and wind loads.
 
         Returns
@@ -999,7 +1050,7 @@ class PadFoundation:
             + self.uls_strength_factor_imposed
             * self.imposed_axial_load
             * self.col_pos_ydir
-            + self.uls_strength_factor_imposed_unfavourable * self.imposed_moment_ydir
+            + self.uls_strength_factor_imposed * self.imposed_moment_ydir
             + self.uls_strength_factor_imposed
             * self.wind_axial_load
             * self.col_pos_ydir
@@ -1021,10 +1072,17 @@ class PadFoundation:
         -------
         float
             the eccentricity of the foundation in x direction units are in mm.
+
+        Raises
+        ------
+        ValueError
+            If the total vertical force is zero.
         """
         total_vertical_force = self.total_force_Z_dir_uls()
         if total_vertical_force == 0:
-            raise ValueError("Eccentricity is undefined when total vertical force is zero.")
+            raise ValueError(
+                "Eccentricity is undefined when total vertical force is zero."
+            )
         ex = (self.total_moments_X_direction_uls() / total_vertical_force) - (
             self.foundation_length / 2
         )
@@ -1038,10 +1096,17 @@ class PadFoundation:
         -------
         float
             the eccentricity of the foundation in y direction units are in mm.
+
+        Raises
+        ------
+        ValueError
+            If the total vertical force is zero.
         """
         total_vertical_force = self.total_force_Z_dir_uls()
         if total_vertical_force == 0:
-            raise ValueError("Eccentricity is undefined when total vertical force is zero.")
+            raise ValueError(
+                "Eccentricity is undefined when total vertical force is zero."
+            )
         ey = (self.total_moments_Y_direction_uls() / total_vertical_force) - (
             self.foundation_width / 2
         )
@@ -1055,13 +1120,13 @@ class PadFoundation:
         Returns
         -------
         q1 : float
-            base pressure at sls located at the bottom left corner of the pad foundation in kN/m2
+            base pressure at uls located at the bottom left corner of the pad foundation in kN/m2
         q2 : float
-            base pressure at sls located at the top left corner of the pad foundation in kN/m2
+            base pressure at uls located at the top left corner of the pad foundation in kN/m2
         q3 : float
-            base pressure at sls located at the bottom right corner of the pad foundation in kN/m2
+            base pressure at uls located at the bottom right corner of the pad foundation in kN/m2
         q4 : float
-            base pressure at sls located at the top right corner of the pad foundation in kN/m2
+            base pressure at uls located at the top right corner of the pad foundation in kN/m2
         """
         q1 = self.total_force_Z_dir_uls() * (
             (
@@ -1177,8 +1242,8 @@ class PadFoundation:
 
     def base_pressure_rate_of_change_Y(self):
         """
-        Calculates the rate of change of the base pressure at each meter of the foundation length using Ultimate Limit
-        State combination.This would be used for analysing the shear and bending moment diagram along X direction.
+        Calculates the rate of change of the base pressure at each meter of the foundation width using Ultimate Limit
+        State combination.This would be used for analysing the shear and bending moment diagram along Y direction.
 
         Returns
         -------
@@ -1220,11 +1285,11 @@ class padFoundationDesign(PadFoundation):
         Shows the load acting on the foundation in the Y direction this consists of the soil loads and concrete own load acting as a udl
         over the foundation length and a soil pressure acting underneath the foundation along the foundation width
     plot_bending_moment_X()
-        Plots the foundation bending moment diagram along X direction showing the design moment at the face of the column
+        Plots the foundation bending moment diagram along Y direction showing the design moment at the face of the column
     plot_bending_moment_Y()
         Plots the foundation bending moment diagram along Y direction showing the design moment at the face of the column
     plot_shear_force_X()
-        Plots the foundation shear force diagram along X direction showing the design shear force at a distance 1d from the column face
+        Plots the foundation shear force diagram along Y direction showing the design shear force at a distance 1d from the column face
     plot_shear_force_Y()
         Plots the foundation shear force diagram along Y direction showing the design shear force at a distance 1d from the column face
     get_design_moment_X()
@@ -1259,6 +1324,8 @@ class padFoundationDesign(PadFoundation):
         Calculates the punching shear at the column face and checks its adequacy
     punching_shear_check_1d()
         Calculates the punching shear at a distance 1d from the column face and checks its adequacy
+    punching_shear_check_critical()
+        Finds the governing control perimeter between 0.25d and 2d from the column face
     punching_shear_check_2d()
         Calculates the punching shear at a distance 2d from the column face and checks its adequacy
     """
@@ -1398,11 +1465,51 @@ class padFoundationDesign(PadFoundation):
         foundation.add_loads(foundation_load1, foundation_load2)
         return foundation
 
+    def __analysed_beam(self, direction):
+        """
+        Returns the analysed beam model, solving it again only when the footing changes.
+
+        Parameters
+        ----------
+        direction : str
+            Direction of the beam model, "X" or "Y".
+
+        Returns
+        -------
+        Beam
+            Analysed beam object of the IndeterminateBeam package.
+        """
+        base = self.PadFoundation
+        state = (
+            base.uls_strength_factor_permanent,
+            base.uls_strength_factor_imposed,
+            repr(sorted(vars(base).items())),
+        )
+        cache = self.__dict__.setdefault("_beam_cache", {})
+        if direction not in cache or cache[direction][0] != state:
+            if direction == "X":
+                beam = self.__loading_diagrams_X_dir()
+            else:
+                beam = self.__loading_diagrams_Y_dir()
+            beam.analyse()
+            cache[direction] = (state, beam)
+        return cache[direction][1]
+
     def plot_foundation_loading_X(self, show_plot=True):
         """
         Shows the load acting on the foundation in the X direction this consists of the soil loads and concrete
         own load acting as a udl over the foundation length and a soil pressure acting underneath the foundation
         along the foundation length.
+
+        Parameters
+        ----------
+        show_plot : bool, default True
+            If True the figure is displayed, otherwise it is returned.
+
+        Returns
+        -------
+        plotly.graph_objs.Figure or None
+            The figure when ``show_plot`` is False, otherwise None.
         """
         foundationx = self.__loading_diagrams_X_dir()
         fig = foundationx.plot_beam_diagram()
@@ -1418,6 +1525,16 @@ class padFoundationDesign(PadFoundation):
         Shows the load acting on the foundation in the Y direction this consists of the soil loads and concrete
         own load acting as a udl over the foundation width and a soil pressure acting underneath the foundation
         along the foundation width.
+
+        Parameters
+        ----------
+        show_plot : bool, default True
+            If True the figure is displayed, otherwise it is returned.
+
+        Returns
+        -------
+        plotly.graph_objs.Figure or None
+            The figure when ``show_plot`` is False, otherwise None.
         """
         foundationy = self.__loading_diagrams_Y_dir()
         fig = foundationy.plot_beam_diagram()
@@ -1431,6 +1548,16 @@ class padFoundationDesign(PadFoundation):
     def plot_bending_moment_X(self, show_plot=True):
         """
         Plots the foundation bending moment diagram along X direction showing the design moment at the face of the column.
+
+        Parameters
+        ----------
+        show_plot : bool, default True
+            If True the figure is displayed, otherwise it is returned.
+
+        Returns
+        -------
+        plotly.graph_objs.Figure or None
+            The figure when ``show_plot`` is False, otherwise None.
         """
         foundation = self.__loading_diagrams_X_dir()
         foundation.analyse()
@@ -1444,7 +1571,19 @@ class padFoundationDesign(PadFoundation):
             return fig1
 
     def plot_bending_moment_Y(self, show_plot=True):
-        """Plot the foundation bending moment diagram along Y direction showing the design moment at the face of the column"""
+        """
+        Plot the foundation bending moment diagram along Y direction showing the design moment at the face of the column
+
+        Parameters
+        ----------
+        show_plot : bool, default True
+            If True the figure is displayed, otherwise it is returned.
+
+        Returns
+        -------
+        plotly.graph_objs.Figure or None
+            The figure when ``show_plot`` is False, otherwise None.
+        """
         foundation = self.__loading_diagrams_Y_dir()
         foundation.analyse()
         y = self.PadFoundation.col_pos_ydir + self.PadFoundation.column_width / 2
@@ -1460,6 +1599,16 @@ class padFoundationDesign(PadFoundation):
         """
         Plots the foundation shear force diagram along X direction showing the design shear force at a distance 1d
         from the column face.
+
+        Parameters
+        ----------
+        show_plot : bool, default True
+            If True the figure is displayed, otherwise it is returned.
+
+        Returns
+        -------
+        plotly.graph_objs.Figure or None
+            The figure when ``show_plot`` is False, otherwise None.
         """
         foundation = self.__loading_diagrams_X_dir()
         foundation.analyse()
@@ -1483,6 +1632,16 @@ class padFoundationDesign(PadFoundation):
         """
         Plots the foundation shear force diagram along Y direction showing the design shear force at a distance 1d
         from the column face.
+
+        Parameters
+        ----------
+        show_plot : bool, default True
+            If True the figure is displayed, otherwise it is returned.
+
+        Returns
+        -------
+        plotly.graph_objs.Figure or None
+            The figure when ``show_plot`` is False, otherwise None.
         """
         foundation = self.__loading_diagrams_Y_dir()
         foundation.analyse()
@@ -1511,10 +1670,13 @@ class padFoundationDesign(PadFoundation):
         float
             design bending moment in x direction (default unit - kNm)
         """
-        foundation = self.__loading_diagrams_X_dir()
-        foundation.analyse()
-        x = self.PadFoundation.col_pos_xdir + self.PadFoundation.column_length / 2
-        design_bm = foundation.get_bending_moment(x) / 1000
+        foundation = self.__analysed_beam("X")
+        half = self.PadFoundation.column_length / 2
+        faces = [
+            self.PadFoundation.col_pos_xdir - half,
+            self.PadFoundation.col_pos_xdir + half,
+        ]
+        design_bm = max(foundation.get_bending_moment(*faces)) / 1000
         return round(design_bm, 3)
 
     def get_design_moment_Y(self):
@@ -1524,12 +1686,15 @@ class padFoundationDesign(PadFoundation):
         Returns
         -------
         float
-            design bending moment in x direction (default unit - kNm)
+            design bending moment in y direction (default unit - kNm)
         """
-        foundation = self.__loading_diagrams_Y_dir()
-        foundation.analyse()
-        y = self.PadFoundation.col_pos_ydir + self.PadFoundation.column_width / 2
-        design_bm = foundation.get_bending_moment(y) / 1000
+        foundation = self.__analysed_beam("Y")
+        half = self.PadFoundation.column_width / 2
+        faces = [
+            self.PadFoundation.col_pos_ydir - half,
+            self.PadFoundation.col_pos_ydir + half,
+        ]
+        design_bm = max(foundation.get_bending_moment(*faces)) / 1000
         return round(design_bm, 3)
 
     def get_design_shear_force_X(self):
@@ -1542,8 +1707,7 @@ class padFoundationDesign(PadFoundation):
         float
             design shear force in x direction (default unit - kN)
         """
-        foundation = self.__loading_diagrams_X_dir()
-        foundation.analyse()
+        foundation = self.__analysed_beam("X")
         x1 = self.PadFoundation.col_pos_xdir - (
             self.PadFoundation.column_length / 2 + self.dx
         )
@@ -1567,8 +1731,7 @@ class padFoundationDesign(PadFoundation):
         float
             design shear force in y direction (default unit - kN)
         """
-        foundation = self.__loading_diagrams_Y_dir()
-        foundation.analyse()
+        foundation = self.__analysed_beam("Y")
         y1 = self.PadFoundation.col_pos_ydir - (
             self.PadFoundation.column_width / 2 + self.dy
         )
@@ -1627,11 +1790,19 @@ class padFoundationDesign(PadFoundation):
         # but for now i have coded a function to automatically select area of reinforcement based on the area of steel required initially calculated
         as_required = self.area_of_steel_reqd_X_dir()["area_required_per_m"]
         result = reinforcement_provision(as_required, self.fyk)
+        if getattr(self, "_as_override_x", None) is not None:
+            result[3] = self._as_override_x
         return result
 
     def reinforcement_provision_flexure_X_dir(self, area_of_steel_provided=None):
         """
         Calculates the area of steel to be provided along the x direction of the foundation
+
+        Parameters
+        ----------
+        area_of_steel_provided : float, optional
+            Steel area chosen by the user in mm2/m. It is checked against the required area and
+            used in the shear checks. By default bars are selected automatically.
 
         Returns
         -------
@@ -1651,17 +1822,24 @@ class padFoundationDesign(PadFoundation):
             try:
                 user_provided_area = float(area_of_steel_provided)
                 area_provided = user_provided_area
+                self._as_override_x = user_provided_area
             except ValueError:
                 print(
                     "Invalid input for user-provided area. Using the default calculated area."
                 )
 
+        user_area = getattr(self, "_as_override_x", None)
+        status = f"Provide {steel_label}{bar_dia} bars spaced at {bar_spacing}mm c/c bottom. The area provided is {area_provided}mm\u00b2/m parallel to the {self.PadFoundation.foundation_length}m side"
+        if user_area is not None:
+            status = provided_steel_status(
+                user_area, self.area_of_steel_reqd_X_dir()["area_required_per_m"]
+            )
         return {
             "steel_label": steel_label,
             "bar_diameter": bar_dia,
             "bar_spacing": bar_spacing,
             "area_provided": area_provided,
-            "status": f"Provide {steel_label}{bar_dia} bars spaced at {bar_spacing}mm c/c bottom. The area provided is {area_provided}mm\u00b2/m parallel to the {self.PadFoundation.foundation_length}m side",
+            "status": status,
         }
 
     def area_of_steel_reqd_Y_dir(self):
@@ -1674,7 +1852,7 @@ class padFoundationDesign(PadFoundation):
             Required reinforcement area per metre and compression-reinforcement status.
         """
         Med = self.get_design_moment_Y()
-        
+
         area_of_steel_required_calc = bending_reinforcement(
             Med,
             self.dy,
@@ -1713,11 +1891,19 @@ class padFoundationDesign(PadFoundation):
         # but for now i have coded a function to automatically select area of reinforcement based on the area of steel required initially calculated
         as_required = self.area_of_steel_reqd_Y_dir()["area_required_per_m"]
         result = reinforcement_provision(as_required, self.fyk)
+        if getattr(self, "_as_override_y", None) is not None:
+            result[3] = self._as_override_y
         return result
 
     def reinforcement_provision_flexure_Y_dir(self, area_of_steel_provided=None):
         """
         Calculates the area of steel to be provided along the y direction of the foundation
+
+        Parameters
+        ----------
+        area_of_steel_provided : float, optional
+            Steel area chosen by the user in mm2/m. It is checked against the required area and
+            used in the shear checks. By default bars are selected automatically.
 
         Returns
         -------
@@ -1736,16 +1922,23 @@ class padFoundationDesign(PadFoundation):
             try:
                 user_provided_area = float(area_of_steel_provided)
                 area_provided = user_provided_area
+                self._as_override_y = user_provided_area
             except ValueError:
                 print(
                     "Invalid input for user-provided area. Using the default calculated area."
                 )
+        user_area = getattr(self, "_as_override_y", None)
+        status = f"Provide {steel_label}{bar_dia} bars spaced at {bar_spacing}mm c/c bottom. The area provided is {area_provided}mm\u00b2/m parallel to the {self.PadFoundation.foundation_width}m side"
+        if user_area is not None:
+            status = provided_steel_status(
+                user_area, self.area_of_steel_reqd_Y_dir()["area_required_per_m"]
+            )
         return {
             "steel_label": steel_label,
             "bar_diameter": bar_dia,
             "bar_spacing": bar_spacing,
             "area_provided": area_provided,
-            "status": f"Provide {steel_label}{bar_dia} bars spaced at {bar_spacing}mm c/c bottom. The area provided is {area_provided}mm\u00b2/m parallel to the {self.PadFoundation.foundation_length}m side",
+            "status": status,
         }
 
     def tranverse_shear_check_Xdir(self):
@@ -1784,18 +1977,18 @@ class padFoundationDesign(PadFoundation):
         """
         design_shear_force = self.get_design_shear_force_Y()
         py = round(
-            (self.__reinforcement_calculations_Y_dir()[3]) / (1000 * self.dx * 1000), 5
+            (self.__reinforcement_calculations_Y_dir()[3]) / (1000 * self.dy * 1000), 5
         )
         vrd_c = shear_stress_check_1d(self.dy * 1000, py, self.fck)
         Vrd_c = round(
-            (vrd_c * self.PadFoundation.foundation_length * 1000 * self.dx * 1000)
+            (vrd_c * self.PadFoundation.foundation_length * 1000 * self.dy * 1000)
             / 1000,
             3,
         )
         if Vrd_c > design_shear_force:
-            status = f"The design shear resistance of {round(Vrd_c,3)}kN exceeds the design shear force of {design_shear_force}kN - PASS!!!"
+            status = f"The design shear resistance of {round(Vrd_c, 3)}kN exceeds the design shear force of {design_shear_force}kN - PASS!!!"
         elif Vrd_c < design_shear_force:
-            status = f"The design shear resistance of {round(Vrd_c,3)}kN is less than design shear force of {design_shear_force}kN - FAIL!!!, INCREASE DEPTH"
+            status = f"The design shear resistance of {round(Vrd_c, 3)}kN is less than design shear force of {design_shear_force}kN - FAIL!!!, INCREASE DEPTH"
         return {"design_shear_resistance": Vrd_c, "status": status}
 
     def __punching_shear(self):
@@ -1808,11 +2001,7 @@ class padFoundationDesign(PadFoundation):
             Punching shear resistance values in N/mm^2, ordered as maximum
             resistance, basic design resistance, and resistance at 1d.
         """
-        strength_reduction_factor = 0.6 * (1 - self.fck / 250)
         average_depth = np.average([self.dy, self.dx])
-        acc = 0.85
-        fcd = acc * self.fck / 1.5
-        vrd_max = 0.5 * strength_reduction_factor * fcd
         px = round(
             (self.__reinforcement_calculations_X_dir()[3]) / (1000 * self.dx * 1000), 5
         )
@@ -1820,42 +2009,108 @@ class padFoundationDesign(PadFoundation):
             (self.__reinforcement_calculations_Y_dir()[3]) / (1000 * self.dy * 1000), 5
         )
         p1 = min(math.sqrt(px * py), 0.02)
-        k = min((1 + math.sqrt(0.2 / average_depth)), 2)
-        vmin = 0.035 * (k**1.5) * (self.fck**0.5)
-        vrd_c = max((0.12 * k * ((100 * p1 * self.fck) ** (1 / 3))), vmin)
-        vrd_c_1d = (2 * average_depth / average_depth) * vrd_c
-        critical_punching = [vrd_max, vrd_c, vrd_c_1d]
+        critical_punching = punching_shear_resistance(self.fck, average_depth, p1)
         return [(round(x, 3)) for x in critical_punching]
+
+    def _column_outline(self):
+        """
+        Returns the column faces in footing coordinates.
+
+        Returns
+        -------
+        tuple of float
+            Column faces (x1, x2, y1, y2) in m.
+        """
+        pad = self.PadFoundation
+        return (
+            pad.col_pos_xdir - pad.column_length / 2,
+            pad.col_pos_xdir + pad.column_length / 2,
+            pad.col_pos_ydir - pad.column_width / 2,
+            pad.col_pos_ydir + pad.column_width / 2,
+        )
+
+    def _perimeter_moduli(self, a):
+        """
+        Calculates W1 of the control perimeter.
+
+        Parameters
+        ----------
+        a : float
+            Distance from the column face in m.
+
+        Returns
+        -------
+        tuple of float
+            W1 in m^2 for eccentricity in x and in y.
+        """
+        pad = self.PadFoundation
+        return punching_perimeter_moduli(
+            self._column_outline(), a, pad.foundation_length, pad.foundation_width
+        )
+
+    def _soil_relief(self, a):
+        """
+        Calculates the net soil force within the control perimeter.
+
+        Parameters
+        ----------
+        a : float
+            Distance from the column face in m.
+
+        Returns
+        -------
+        float
+            Net upward soil force in kN.
+        """
+        pad = self.PadFoundation
+        return soil_pressure_relief(
+            self._column_outline(),
+            a,
+            pad.foundation_length,
+            pad.foundation_width,
+            pad.total_force_Z_dir_uls(),
+            pad.eccentricity_X_direction_uls() / 1000,
+            pad.eccentricity_Y_direction_uls() / 1000,
+            pad.uls_strength_factor_permanent
+            * (
+                pad.foundation_thickness * pad.concrete_unit_weight
+                + pad.soil_depth_abv_foundation * pad.soil_unit_weight
+            ),
+        )
 
     def update_punching_shear_stress_factor(self, beta: float = 0):
         """
         Updates the punching shear stress factor as per guidelines in clause 6.4.3(6) of the eurocode 2
 
-        Parameter
-        ---------
+        Parameters
+        ----------
         beta : float, default 0
-            Optional override from the supported values 1.15, 1.4, or 1.5.
-            Other values reset the stored factor to 0.
+            Punching shear stress factor. 0 calculates it from the column moments (Exp. 6.51).
+            Any value of 1 or more is used as given, for example 1.15, 1.4 or 1.5 for internal,
+            edge and corner columns (Figure 6.21N).
 
         Returns
         -------
         float
-            value for punching stress factor
+            The value passed in.
+
+        Raises
+        ------
+        ValueError
+            If ``beta`` is not a number, or is neither 0 nor at least 1.
         """
-        beta_values = [1.5, 1.4, 1.15]
-        if beta in beta_values:
-            self.beta = beta
-            return beta
-        elif beta not in beta_values:
-            self.beta = 0
-            return beta
+        assert_number(beta, "beta")
+        if beta != 0 and beta < 1:
+            raise ValueError(f"beta should be 0 (automatic) or at least 1, not {beta}")
+        self.beta = beta
+        return beta
 
     def punching_shear_column_face(self):
         """
         Calculates the punching shear at the column face and checks its adequacy.
 
-        Return
-        ------
+        Returns
+        -------
         dict
             Dictionary containing calculated result values and a status message.
         """
@@ -1867,18 +2122,39 @@ class padFoundationDesign(PadFoundation):
             * self.PadFoundation.permanent_axial_load
         ) + (
             self.PadFoundation.uls_strength_factor_imposed
-            * self.PadFoundation.imposed_axial_load
+            * (
+                self.PadFoundation.imposed_axial_load
+                + self.PadFoundation.wind_axial_load
+            )
         )
-        punching_shear_stress = design_punching_shear_force / (
-            column_perimeter * np.average([self.dy, self.dx]) * 1000
-        )
+        average_depth = np.average([self.dy, self.dx])
+        pad = self.PadFoundation
+        outline = self._column_outline()
+        punching_shear_stress_value = punching_shear_stress(
+            design_punching_shear_force - self._soil_relief(0),
+            punching_face_perimeter(
+                outline, pad.foundation_length, pad.foundation_width, average_depth
+            ),
+            average_depth,
+            0,
+            pad.column_length,
+            pad.column_width,
+            pad.uls_strength_factor_permanent * pad.permanent_moment_xdir
+            + pad.uls_strength_factor_imposed
+            * (pad.imposed_moment_xdir + pad.wind_moments_xdir),
+            pad.uls_strength_factor_permanent * pad.permanent_moment_ydir
+            + pad.uls_strength_factor_imposed
+            * (pad.imposed_moment_ydir + pad.wind_moments_ydir),
+            self.beta,
+            self._perimeter_moduli(0),
+        )[0]
         vrd_max = self.__punching_shear()[0]
-        if vrd_max > punching_shear_stress:
-            status = f"The maximum punching shear resistance of {round(vrd_max,3)}N/mm\u00b2 exceeds the design punching shear stress of {round(punching_shear_stress,3)}N/mm\u00b2 - PASS!!!"
-        elif vrd_max < punching_shear_stress:
-            status = f"The maximum punching shear resistance of {round(vrd_max,3)}N/mm\u00b2 is less than the design punching shear stress of {round(punching_shear_stress,3)}N/mm\u00b2 - FAIL!!!"
+        if vrd_max >= punching_shear_stress_value:
+            status = f"The maximum punching shear resistance of {round(vrd_max, 3)}N/mm\u00b2 exceeds the design punching shear stress of {round(punching_shear_stress_value, 3)}N/mm\u00b2 - PASS!!!"
+        elif vrd_max < punching_shear_stress_value:
+            status = f"The maximum punching shear resistance of {round(vrd_max, 3)}N/mm\u00b2 is less than the design punching shear stress of {round(punching_shear_stress_value, 3)}N/mm\u00b2 - FAIL!!!"
         return {
-            "design_punching_shear_stress": punching_shear_stress,
+            "design_punching_shear_stress": punching_shear_stress_value,
             "maximum_punching_shear_resistance": vrd_max,
             "status": status,
         }
@@ -1887,63 +2163,20 @@ class padFoundationDesign(PadFoundation):
         """
         Calculates the punching shear at a distance 1d from the column face and checks its adequacy.
 
-        Return
-        ------
+        Returns
+        -------
         dict
             Dictionary containing calculated result values and a status message.
         """
-        cx = (
-            self.PadFoundation.base_pressure_rate_of_change_X()[1]
-            - self.PadFoundation.base_pressure_rate_of_change_X()[0]
-        ) / self.PadFoundation.foundation_length
-        cy = (
-            self.PadFoundation.base_pressure_rate_of_change_Y()[0]
-            - self.PadFoundation.base_pressure_rate_of_change_Y()[1]
-        ) / self.PadFoundation.foundation_width
         c1 = self.PadFoundation.column_length
         c2 = self.PadFoundation.column_width
         average_depth = np.average([self.dy, self.dx])
-        soil_pressure_ult1 = self.PadFoundation.pad_base_pressures_uls()[0]
-        eccxa = (
-            self.PadFoundation.col_pos_xdir - self.PadFoundation.foundation_length / 2
+        perimeter_length = punching_perimeter(
+            self._column_outline(),
+            average_depth,
+            self.PadFoundation.foundation_length,
+            self.PadFoundation.foundation_width,
         )
-        eccya = (
-            self.PadFoundation.col_pos_ydir - self.PadFoundation.foundation_width / 2
-        )
-        ult_pressure_punching_shear = (
-            soil_pressure_ult1
-            + (
-                (
-                    self.PadFoundation.foundation_length / 2
-                    + eccxa
-                    - self.PadFoundation.column_length / 2
-                    - average_depth
-                )
-                + 0.5 * (self.PadFoundation.column_length + 2 * average_depth)
-            )
-            * cx
-            / self.PadFoundation.foundation_width
-            - (
-                (
-                    self.PadFoundation.foundation_width / 2
-                    + eccya
-                    - self.PadFoundation.column_width / 2
-                    - average_depth
-                )
-                + 0.5 * (self.PadFoundation.column_width + 2 * average_depth)
-            )
-            * cy
-            / self.PadFoundation.foundation_length
-        )
-        area = (c1 * c2) + 2 * (c1 + c2) * average_depth + (math.pi * average_depth**2)
-        perimeter_length = 2 * (c1 + c2 + (math.pi * average_depth))
-        fdn_loads = self.foundation_loads(
-            self.PadFoundation.foundation_thickness * 1000,
-            self.PadFoundation.soil_depth_abv_foundation * 1000,
-            self.PadFoundation.soil_unit_weight,
-            self.PadFoundation.concrete_unit_weight,
-        )
-        fdn_loads_ult = 1.35 * sum(fdn_loads) * self.PadFoundation.area_of_foundation()
         column_axial_load = (
             (
                 self.PadFoundation.uls_strength_factor_permanent
@@ -1958,13 +2191,8 @@ class padFoundationDesign(PadFoundation):
                 * self.PadFoundation.wind_axial_load
             )
         )
-        design_punching_shear_force = (
-            column_axial_load
-            + (
-                (fdn_loads_ult / self.PadFoundation.area_of_foundation())
-                - ult_pressure_punching_shear
-            )
-            * area
+        design_punching_shear_force = column_axial_load - self._soil_relief(
+            average_depth
         )
         column_ult_moment_Xdir = (
             (
@@ -1994,56 +2222,22 @@ class padFoundationDesign(PadFoundation):
                 * self.PadFoundation.wind_moments_ydir
             )
         )
-        design_punching_shear_force_eff = design_punching_shear_force * (
-            1
-            + 1
-            * abs(column_ult_moment_Xdir)
-            / design_punching_shear_force
-            * self.PadFoundation.column_width
-            + 1
-            * abs(column_ult_moment_Ydir)
-            / design_punching_shear_force
-            * self.PadFoundation.column_length
-        )
-        ved = (design_punching_shear_force_eff * 1000) / (
-            perimeter_length * average_depth * 1000000
-        )
-        if (
-            self.PadFoundation.eccentricity_X_direction_uls() == 0
-            and self.PadFoundation.eccentricity_Y_direction_uls() == 0
-        ):
-            ved_design = ved
-        elif (
-            self.PadFoundation.eccentricity_X_direction_uls() != 0
-            or self.PadFoundation.eccentricity_Y_direction_uls() != 0
-        ):
-            column_ratio = c1 / c2
-            if column_ratio <= 0.5:
-                column_ratio = 0.5
-            elif column_ratio >= 3:
-                column_ratio = 3
-            k = column_punching_coefficient_k(column_ratio)
-            W = (
-                c1 * c2
-                + (2 * c2 * average_depth)
-                + (0.5 * c1**2)
-                + (4 * average_depth**2)
-                + (math.pi * c1 * average_depth)
-            )
-            foundation_moments = abs(column_ult_moment_Xdir + column_ult_moment_Ydir)
-            if self.beta == 0:
-                beta = 1 + (
-                    k
-                    * (foundation_moments / design_punching_shear_force_eff)
-                    * (perimeter_length / W)
-                )
-            elif self.beta != 0:
-                beta = self.beta
-            ved_design = ved * beta
+        ved_design = punching_shear_stress(
+            design_punching_shear_force,
+            perimeter_length,
+            average_depth,
+            average_depth,
+            c1,
+            c2,
+            column_ult_moment_Xdir,
+            column_ult_moment_Ydir,
+            self.beta,
+            self._perimeter_moduli(average_depth),
+        )[0]
         if self.__punching_shear()[2] > ved_design:
-            status = f"The maximum punching shear resistance of {round(self.__punching_shear()[2],3)}N/mm\u00b2 exceeds the design punching shear stress of {round(ved_design,3)}N/mm\u00b2 - PASS!!!"
+            status = f"The maximum punching shear resistance of {round(self.__punching_shear()[2], 3)}N/mm\u00b2 exceeds the design punching shear stress of {round(ved_design, 3)}N/mm\u00b2 - PASS!!!"
         elif self.__punching_shear()[2] < ved_design:
-            status = f"The maximum punching shear resistance of {round(self.__punching_shear()[2],3)}N/mm\u00b2 is less than the design punching shear stress of {round(ved_design,3)}N/mm\u00b2 - FAIL!!!"
+            status = f"The maximum punching shear resistance of {round(self.__punching_shear()[2], 3)}N/mm\u00b2 is less than the design punching shear stress of {round(ved_design, 3)}N/mm\u00b2 - FAIL!!!"
         return {
             "punching_shear_stress": round(self.__punching_shear()[2], 3),
             "ved_design": ved_design,
@@ -2054,67 +2248,20 @@ class padFoundationDesign(PadFoundation):
         """
         Calculates the punching shear at a distance 2d from the column face and checks its adequacy.
 
-        Return
-        ------
+        Returns
+        -------
         dict
             Dictionary containing calculated result values and a status message.
         """
-        cx = (
-            self.PadFoundation.base_pressure_rate_of_change_X()[1]
-            - self.PadFoundation.base_pressure_rate_of_change_X()[0]
-        ) / self.PadFoundation.foundation_length
-        cy = (
-            self.PadFoundation.base_pressure_rate_of_change_Y()[0]
-            - self.PadFoundation.base_pressure_rate_of_change_Y()[1]
-        ) / self.PadFoundation.foundation_width
         c1 = self.PadFoundation.column_length
         c2 = self.PadFoundation.column_width
         average_depth = np.average([self.dy, self.dx])
-        soil_pressure_ult1 = self.PadFoundation.pad_base_pressures_uls()[0]
-        eccxa = (
-            self.PadFoundation.col_pos_xdir - self.PadFoundation.foundation_length / 2
+        perimeter_length = punching_perimeter(
+            self._column_outline(),
+            2 * average_depth,
+            self.PadFoundation.foundation_length,
+            self.PadFoundation.foundation_width,
         )
-        eccya = (
-            self.PadFoundation.col_pos_ydir - self.PadFoundation.foundation_width / 2
-        )
-        ult_pressure_punching_shear = (
-            soil_pressure_ult1
-            + (
-                (
-                    self.PadFoundation.foundation_length / 2
-                    + eccxa
-                    - self.PadFoundation.column_length / 2
-                    - 2 * average_depth
-                )
-                + 0.5 * (self.PadFoundation.column_length + 4 * average_depth)
-            )
-            * cx
-            / self.PadFoundation.foundation_width
-            - (
-                (
-                    self.PadFoundation.foundation_width / 2
-                    + eccya
-                    - self.PadFoundation.column_width / 2
-                    - 2 * average_depth
-                )
-                + 0.5 * (self.PadFoundation.column_width + 4 * average_depth)
-            )
-            * cy
-            / self.PadFoundation.foundation_length
-        )
-        area = (
-            (c1 * c2)
-            + 2 * (c1 + c2) * 2 * average_depth
-            + (math.pi * (2 * average_depth) ** 2)
-        )
-        perimeter_length = 2 * (c1 + c2 + (math.pi * 2 * average_depth))
-        fdn_loads = self.foundation_loads(
-            self.PadFoundation.foundation_thickness * 1000,
-            self.PadFoundation.soil_depth_abv_foundation * 1000,
-            self.PadFoundation.soil_unit_weight,
-            self.PadFoundation.concrete_unit_weight,
-        )
-        fdn_loads_ult = 1.35 * sum(fdn_loads) * self.PadFoundation.area_of_foundation()
         column_axial_load = (
             (
                 self.PadFoundation.uls_strength_factor_permanent
@@ -2129,13 +2276,8 @@ class padFoundationDesign(PadFoundation):
                 * self.PadFoundation.wind_axial_load
             )
         )
-        design_punching_shear_force = (
-            column_axial_load
-            + (
-                (fdn_loads_ult / self.PadFoundation.area_of_foundation())
-                - ult_pressure_punching_shear
-            )
-            * area
+        design_punching_shear_force = column_axial_load - self._soil_relief(
+            2 * average_depth
         )
         column_ult_moment_Xdir = (
             (
@@ -2165,65 +2307,93 @@ class padFoundationDesign(PadFoundation):
                 * self.PadFoundation.wind_moments_ydir
             )
         )
-        design_punching_shear_force_eff = design_punching_shear_force * (
-            1
-            + 2
-            * abs(column_ult_moment_Xdir)
-            / design_punching_shear_force
-            * self.PadFoundation.column_width
-            + 2
-            * abs(column_ult_moment_Ydir)
-            / design_punching_shear_force
-            * self.PadFoundation.column_length
-        )
-        ved = (design_punching_shear_force_eff * 1000) / (
-            perimeter_length * average_depth * 1000000
-        )
-        if (
-            self.PadFoundation.eccentricity_X_direction_uls() == 0
-            and self.PadFoundation.eccentricity_Y_direction_uls() == 0
-        ):
-            ved_design = ved
-        elif (
-            self.PadFoundation.eccentricity_X_direction_uls() != 0
-            or self.PadFoundation.eccentricity_Y_direction_uls() != 0
-        ):
-            column_ratio = c1 / c2
-            if column_ratio <= 0.5:
-                column_ratio = 0.5
-            elif column_ratio >= 3:
-                column_ratio = 3
-            k = column_punching_coefficient_k(column_ratio)
-            W = (
-                c1 * c2
-                + (2 * c2 * 2 * average_depth)
-                + (0.5 * c1**2)
-                + (4 * (2 * average_depth) ** 2)
-                + (math.pi * c1 * 2 * average_depth)
-            )
-            foundation_moments = abs(column_ult_moment_Xdir + column_ult_moment_Ydir)
-            if self.beta == 0:
-                beta = 1 + (
-                    k
-                    * (foundation_moments / design_punching_shear_force_eff)
-                    * (perimeter_length / W)
-                )
-            elif self.beta != 0:
-                beta = self.beta
-            ved_design = ved * beta
+        ved_design = punching_shear_stress(
+            design_punching_shear_force,
+            perimeter_length,
+            average_depth,
+            2 * average_depth,
+            c1,
+            c2,
+            column_ult_moment_Xdir,
+            column_ult_moment_Ydir,
+            self.beta,
+            self._perimeter_moduli(2 * average_depth),
+        )[0]
         if self.__punching_shear()[1] > ved_design:
-            status = f"The maximum punching shear resistance of {round(self.__punching_shear()[1],3)}N/mm\u00b2 exceeds the design punching shear stress of {round(ved_design,3)}N/mm\u00b2 - PASS!!!"
+            status = f"The maximum punching shear resistance of {round(self.__punching_shear()[1], 3)}N/mm\u00b2 exceeds the design punching shear stress of {round(ved_design, 3)}N/mm\u00b2 - PASS!!!"
         elif self.__punching_shear()[1] < ved_design:
-            status = f"The maximum punching shear resistance of {round(self.__punching_shear()[1],3)}N/mm\u00b2 is less than the design punching shear stress of {round(ved_design,3)}N/mm\u00b2 - FAIL!!!"
+            status = f"The maximum punching shear resistance of {round(self.__punching_shear()[1], 3)}N/mm\u00b2 is less than the design punching shear stress of {round(ved_design, 3)}N/mm\u00b2 - FAIL!!!"
         return {
             "design_punching_shear_stress": ved_design,
             "shear_resistance_max": self.__punching_shear()[1],
             "status": status,
         }
 
+    def punching_shear_check_critical(self):
+        """
+        Finds the governing control perimeter between 0.25d and 2d, clause 6.4.4(2).
+
+        Returns
+        -------
+        dict
+            Distance from the column face in m, design stress and resistance in N/mm2, and
+            status.
+        """
+        pad = self.PadFoundation
+        average_depth = np.average([self.dy, self.dx])
+        factors = [
+            pad.uls_strength_factor_permanent,
+            pad.uls_strength_factor_imposed,
+            pad.uls_strength_factor_imposed,
+        ]
+        axial = np.dot(
+            factors,
+            [pad.permanent_axial_load, pad.imposed_axial_load, pad.wind_axial_load],
+        )
+        moment_x = np.dot(
+            factors,
+            [pad.permanent_moment_xdir, pad.imposed_moment_xdir, pad.wind_moments_xdir],
+        )
+        moment_y = np.dot(
+            factors,
+            [pad.permanent_moment_ydir, pad.imposed_moment_ydir, pad.wind_moments_ydir],
+        )
+        vrd_c = self.__punching_shear()[1]
+        results = []
+        for a in np.linspace(0.25, 2, 36) * average_depth:
+            perimeter = punching_perimeter(
+                self._column_outline(),
+                a,
+                pad.foundation_length,
+                pad.foundation_width,
+            )
+            if perimeter <= 0:
+                continue
+            ved = punching_shear_stress(
+                axial - self._soil_relief(a),
+                perimeter,
+                average_depth,
+                a,
+                pad.column_length,
+                pad.column_width,
+                moment_x,
+                moment_y,
+                self.beta,
+                self._perimeter_moduli(a),
+            )[0]
+            vrd = min(vrd_c * 2 * average_depth / a, self.__punching_shear()[0])
+            results.append((ved / vrd, float(a), ved, float(vrd)))
+        utilisation, a, ved, vrd = max(results)
+        return {
+            "distance_from_column_face": round(a, 3),
+            "ved_design": ved,
+            "punching_shear_resistance": round(vrd, 3),
+            "status": "PASS!!!" if utilisation <= 1 else "FAIL!!!",
+        }
+
     def sliding_resistance_check(self):
         """
-        Calculates the sliding resistance of the foundation due to horizontal loads based on equations contained in section 6.3 of the
+        Calculates the sliding resistance of the foundation due to horizontal loads based on equations contained in clause 6.5.3 of the
         Eurocode 7.
 
         Returns
@@ -2257,13 +2427,40 @@ class padFoundationDesign(PadFoundation):
         force_z_direction = (
             self.PadFoundation.area_of_foundation() * (fdn_loads[0] + fdn_loads[1])
         ) + self.PadFoundation.permanent_axial_load
-        fdn_horizontal_force = ((force_x_direction**2) + (force_y_direction**2)) ** 0.5
-        x = math.tan(math.radians(20)) / 1
-        design_friction_angle = round(math.atan(x), 3)
-        sliding_resistance = round(
-            force_z_direction * math.tan(design_friction_angle), 3
+        # Variable uplift (negative axial load) reduces the sliding resistance;
+        # downward variable load is favourable and is ignored.
+        uplift = min(self.PadFoundation.imposed_axial_load, 0) + min(
+            self.PadFoundation.wind_axial_load, 0
         )
-        if sliding_resistance > fdn_horizontal_force:
+        force_z_1 = max(
+            force_z_direction + self.PadFoundation.uls_strength_factor_imposed * uplift,
+            0,
+        )
+        force_z_2 = max(force_z_direction + 1.3 * uplift, 0)
+        fdn_horizontal_force = ((force_x_direction**2) + (force_y_direction**2)) ** 0.5
+        x = math.tan(math.radians(self.characteristics_friction_angle)) / 1
+        design_friction_angle = round(math.atan(x), 3)
+        sliding_resistance = round(force_z_1 * math.tan(design_friction_angle), 3)
+        # Design Approach 1, Combination 2 (A2 + M2): report it if it governs
+        force_x_2 = self.PadFoundation.permanent_horizontal_load_xdir + 1.3 * (
+            self.PadFoundation.imposed_horizontal_load_xdir
+            + self.PadFoundation.wind_horizontal_load_xdir
+        )
+        force_y_2 = self.PadFoundation.permanent_horizontal_load_ydir + 1.3 * (
+            self.PadFoundation.imposed_horizontal_load_ydir
+            + self.PadFoundation.wind_horizontal_load_ydir
+        )
+        horizontal_force_2 = ((force_x_2**2) + (force_y_2**2)) ** 0.5
+        friction_angle_2 = round(math.atan(x / 1.25), 3)
+        resistance_2 = round(force_z_2 * math.tan(friction_angle_2), 3)
+        if (
+            horizontal_force_2 * sliding_resistance
+            > fdn_horizontal_force * resistance_2
+        ):
+            fdn_horizontal_force = horizontal_force_2
+            design_friction_angle = friction_angle_2
+            sliding_resistance = resistance_2
+        if sliding_resistance >= fdn_horizontal_force:
             status = f" The allowable sliding resistance {round(sliding_resistance)}kN is greater than the actual horizontal loads {round(fdn_horizontal_force)}kN Status - PASS!!!"
         elif sliding_resistance < fdn_horizontal_force:
             status = f" The allowable sliding resistance {round(sliding_resistance)}kN is lesser than the actual horizontal loads {round(fdn_horizontal_force)}kN Status - FAIL!!!"

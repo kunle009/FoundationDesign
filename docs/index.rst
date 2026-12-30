@@ -27,7 +27,6 @@ This module will be useful in determining:
    - Critical shear force in the foundation
    - Transverse shear check of the foundation
    - Sliding checks
-   - Crack width checks
    - Reinforcement provisions
    - Punching shear checks etc
 
@@ -39,12 +38,6 @@ The ``FoundationDesign`` `package repository <https://github.com/kunle009/Founda
    :caption: Getting Started
 
    installation
-
-.. toctree::
-   :maxdepth: 2
-   :caption: Theory
-
-   theory
 
 .. toctree::
    :maxdepth: 2

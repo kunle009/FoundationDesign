@@ -10,7 +10,7 @@ setup(
     # PyPI requires filenames to use the normalized (lowercase) project name.
     name="foundationdesign",
     packages=["FoundationDesign"],
-    version="0.1.3",
+    version="0.2.0",
     author="Kunle Yusuf",
     author_email="kunleyusuf858@gmail.com",
     description="A python module for structural analysis and design of different foundation types in accordance to the Eurocodes",

@@ -15,17 +15,23 @@ import sphinx_rtd_theme
 project = "FoundationDesign"
 copyright = "2024, Kunle Yusuf"
 author = "Kunle Yusuf"
-release = "0.1.3"
+release = "0.2.0"
 
 # -- General configuration ---------------------------------------------------
 # https://www.sphinx-doc.org/en/master/usage/configuration.html#general-configuration
 
 extensions = [
     "sphinx.ext.autodoc",
+    "sphinx.ext.napoleon",
 ]
 
+# Show the "Methods" lists in class docstrings as plain lists. The methods are
+# documented in full in docstrings.rst, so indexing them here duplicates them.
+napoleon_custom_sections = ["Methods"]
+
 templates_path = ["_templates"]
-exclude_patterns = ["_build", "Thumbs.db", ".DS_Store"]
+# theory.rst is empty. Remove it from this list and add it to index.rst once written.
+exclude_patterns = ["_build", "Thumbs.db", ".DS_Store", "theory.rst"]
 
 
 # -- Options for HTML output -------------------------------------------------

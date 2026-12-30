@@ -3,7 +3,7 @@
 1. Introduction to Examples
 ==============================
 
-This section demonstrates the core functionality of the ``FoundationDesign` package with examples. Examples were taken from textbooks by Prab Bhatt and Mosley and Bungey.
+This section demonstrates the core functionality of the ``FoundationDesign`` package with examples. Examples were taken from textbooks by Prab Bhatt and Mosley and Bungey.
 
 
 
@@ -20,7 +20,7 @@ This section demonstrates the core functionality of the ``FoundationDesign` pack
 
 In order to effectively use the package online you should first run the cell that initialises the notebook by installing the package.
 
-You can also approach the problems using the web-based graphical user interface |website|
+You can also approach the problems using the web-based graphical user interface at `foundationcalcs.com <https://www.foundationcalcs.com/>`_.
 
 .. image:: https://img.shields.io/website?url=https%3A%2F%2Fwww.foundationcalcs.com%2F
    :alt: Website

@@ -67,6 +67,7 @@ Pad Foundation Design
 .. autofunction:: FoundationDesign.padFoundationDesign.punching_shear_column_face
 .. autofunction:: FoundationDesign.padFoundationDesign.punching_shear_check_1d
 .. autofunction:: FoundationDesign.padFoundationDesign.punching_shear_check_2d
+.. autofunction:: FoundationDesign.padFoundationDesign.punching_shear_check_critical
 
 
 Combined Pad Foundation Analysis
@@ -90,8 +91,6 @@ Combined Pad Foundation Analysis
 .. autofunction:: FoundationDesign.CombinedFootingAnalysis.total_force_X_dir_sls
 .. autofunction:: FoundationDesign.CombinedFootingAnalysis.total_force_Y_dir_sls
 .. autofunction:: FoundationDesign.CombinedFootingAnalysis.total_force_Z_dir_sls
-.. autofunction:: FoundationDesign.CombinedFootingAnalysis.total_force_Y_dir_sls
-.. autofunction:: FoundationDesign.CombinedFootingAnalysis.total_force_Z_dir_sls
 .. autofunction:: FoundationDesign.CombinedFootingAnalysis.total_moments_X_direction_sls
 .. autofunction:: FoundationDesign.CombinedFootingAnalysis.total_moments_Y_direction_sls
 .. autofunction:: FoundationDesign.CombinedFootingAnalysis.eccentricity_X_direction_sls
@@ -103,8 +102,6 @@ Combined Pad Foundation Analysis
 .. autofunction:: FoundationDesign.CombinedFootingAnalysis.foundation_geometry_optimizer
 .. autofunction:: FoundationDesign.CombinedFootingAnalysis.plot_optimized_geometry
 .. autofunction:: FoundationDesign.CombinedFootingAnalysis.total_force_X_dir_uls
-.. autofunction:: FoundationDesign.CombinedFootingAnalysis.total_force_Y_dir_uls
-.. autofunction:: FoundationDesign.CombinedFootingAnalysis.total_force_Z_dir_uls
 .. autofunction:: FoundationDesign.CombinedFootingAnalysis.total_force_Y_dir_uls
 .. autofunction:: FoundationDesign.CombinedFootingAnalysis.total_force_Z_dir_uls
 .. autofunction:: FoundationDesign.CombinedFootingAnalysis.total_moments_X_direction_uls
@@ -140,6 +137,8 @@ Combined Pad Foundation Design
 .. autofunction:: FoundationDesign.CombinedFootingDesign.col_1_punching_shear_column_face
 .. autofunction:: FoundationDesign.CombinedFootingDesign.col_1_punching_shear_check_1d
 .. autofunction:: FoundationDesign.CombinedFootingDesign.col_1_punching_shear_check_2d
+.. autofunction:: FoundationDesign.CombinedFootingDesign.col_1_punching_shear_check_critical
 .. autofunction:: FoundationDesign.CombinedFootingDesign.col_2_punching_shear_column_face
 .. autofunction:: FoundationDesign.CombinedFootingDesign.col_2_punching_shear_check_1d
 .. autofunction:: FoundationDesign.CombinedFootingDesign.col_2_punching_shear_check_2d
+.. autofunction:: FoundationDesign.CombinedFootingDesign.col_2_punching_shear_check_critical

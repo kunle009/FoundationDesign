@@ -47,7 +47,7 @@ Install the package with:
 python -m pip install Foundationdesign
 ```
 
-FoundationDesign 0.1.3 requires Python 3.10 or newer. CI tests Python 3.10
+FoundationDesign 0.2.0 requires Python 3.10 or newer. CI tests Python 3.10
 through 3.15. Pip installs the package's runtime dependencies automatically.
 
 ## Creating a Pad Foundation
@@ -96,6 +96,24 @@ The quick-start example above creates a `padFoundationDesign` object from the
 `PadFoundation` analysis object. Design inputs include concrete strength
 (`fck`, N/mm²), reinforcement yield strength (`fyk`, N/mm²), concrete cover
 (mm), and assumed bar diameters (`bar_diameterX` and `bar_diameterY`, mm).
+
+## Checking punching shear
+
+Punching shear can be checked at the column face, at 1d and 2d, and at the
+governing perimeter between them.
+
+    design.punching_shear_check_1d()
+    design.punching_shear_check_2d()
+    design.punching_shear_check_critical()
+
+The stress factor β is calculated from the column moments. To use a fixed value
+instead, such as 1.4 for an edge column or 1.5 for a corner column, set it before
+running the checks. Passing 0 returns to the calculated value.
+
+    design.update_punching_shear_stress_factor(1.5)
+
+Results can differ from versions before 0.2.0. See the
+[changelog](https://github.com/kunle009/FoundationDesign/blob/main/CHANGELOG.md).
 
 ## Plotting Foundation forces
 

@@ -64,7 +64,7 @@ class PadFoundationDesignTestCase(unittest.TestCase):
                 "bar_diameter": "12mm",
                 "bar_spacing": 150.0,
                 "area_provided": 754,
-                "status": "Provide H12mm bars spaced at 150.0mm c/c bottom. The area provided is 754mm²/m parallel to the 3.6m side",
+                "status": "Provide H12mm bars spaced at 150.0mm c/c bottom. The area provided is 754mm²/m parallel to the 3.0m side",
             },
         )
 
@@ -73,25 +73,25 @@ class PadFoundationDesignTestCase(unittest.TestCase):
         self.assertDictEqual(
             pad_foundation_design.punching_shear_column_face(),
             {
-                "design_punching_shear_stress": 1.691468253968254,
+                "design_punching_shear_stress": 2.2723340590094057,
                 "maximum_punching_shear_resistance": 4.488,
-                "status": "The maximum punching shear resistance of 4.488N/mm² exceeds the design punching shear stress of 1.691N/mm² - PASS!!!",
+                "status": "The maximum punching shear resistance of 4.488N/mm² exceeds the design punching shear stress of 2.272N/mm² - PASS!!!",
             },
         )
         self.assertDictEqual(
             pad_foundation_design.punching_shear_check_1d(),
             {
                 "punching_shear_stress": 0.798,
-                "ved_design": 0.6076736690258658,
-                "status": "The maximum punching shear resistance of 0.798N/mm² exceeds the design punching shear stress of 0.608N/mm² - PASS!!!",
+                "ved_design": 0.5795760410419047,
+                "status": "The maximum punching shear resistance of 0.798N/mm² exceeds the design punching shear stress of 0.58N/mm² - PASS!!!",
             },
         )
         self.assertDictEqual(
             pad_foundation_design.punching_shear_check_2d(),
             {
-                "design_punching_shear_stress": 0.25587621519941695,
+                "design_punching_shear_stress": 0.22156033627890845,
                 "shear_resistance_max": 0.399,
-                "status": "The maximum punching shear resistance of 0.399N/mm² exceeds the design punching shear stress of 0.256N/mm² - PASS!!!",
+                "status": "The maximum punching shear resistance of 0.399N/mm² exceeds the design punching shear stress of 0.222N/mm² - PASS!!!",
             },
         )
 
@@ -107,8 +107,8 @@ class PadFoundationDesignTestCase(unittest.TestCase):
         self.assertDictEqual(
             pad_foundation_design.tranverse_shear_check_Ydir(),
             {
-                "design_shear_resistance": 739.123,
-                "status": "The design shear resistance of 739.123kN exceeds the design shear force of 398.459kN - PASS!!!",
+                "design_shear_resistance": 716.026,
+                "status": "The design shear resistance of 716.026kN exceeds the design shear force of 398.459kN - PASS!!!",
             },
         )
         self.assertDictEqual(

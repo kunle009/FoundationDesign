@@ -1,5 +1,75 @@
 # Changelog
 
+## 0.2.0 - 2026-12-30
+
+This release corrects several design checks, so the same input can give different
+results from 0.1.3, and some footings that passed may now fail. Re-check designs
+made with earlier versions.
+
+### Punching shear
+
+- Take the soil pressure under the control perimeter from the linear base pressure.
+  It was previously read at the wrong position.
+- Use the effective depth d, not 2d, in the combined footing stress at 2d, which
+  was half as large as it should be.
+- Include the column itself in the area inside the combined footing perimeter.
+- Rework how column moments are added: they are counted once, moments of opposite
+  sign no longer cancel, each column uses its own moments, and the coefficient k
+  and W1 follow the direction of each moment.
+- Subtract the soil pressure under the column and apply the stress factor β at the
+  column face.
+- Use only the part of the perimeter inside the footing, for its length, area and W1.
+- Combined footing checks near the left or bottom edge return a result instead of
+  `None`.
+- Added checks for the governing perimeter between 0.25d and 2d:
+  `punching_shear_check_critical`, `col_1_punching_shear_check_critical` and
+  `col_2_punching_shear_check_critical`.
+- `update_punching_shear_stress_factor` accepts 0 (calculated) or any value of at
+  least 1. Other values raise `ValueError` instead of being ignored.
+
+### Other design checks
+
+- The bearing check fails when any base pressure is negative (uplift).
+- Sliding also checks Design Approach 1 Combination 2, allows for uplift from
+  imposed and wind loads, and uses `characteristics_friction_angle`.
+- Minimum area calculations return the first size that works without uplift, accept
+  decimal bearing capacities, and raise `ValueError` when no size works. Heavy loads
+  could previously return a far too large area.
+- Combined footing bending and shear include column moments and horizontal loads.
+- Pad design moments use the larger value of the two column faces.
+- Pad ULS moments in the y direction use the imposed load factor for imposed
+  moments.
+- Y-direction transverse shear, and combined footing Y-direction reinforcement, use
+  the Y-direction effective depth.
+- A steel area entered by the user is compared with the required area, reported as
+  PASS or FAIL, and used in the shear checks (bottom steel in combined footings).
+- Transverse shear limits fck to 50 N/mm² (UK National Annex).
+- Reinforcement selection supports fyk up to 600 N/mm² and raises `ValueError` above
+  that.
+- A section too small for its design moment raises a clear `ValueError`.
+- The combined footing compression reinforcement warning for top steel is no longer
+  overwritten.
+- Pad Y-direction reinforcement messages show the footing width.
+
+### Performance
+
+- Solved beam models are reused until the footing changes, which makes repeated
+  design checks much faster.
+
+### Documentation and tests
+
+- All functions and methods follow the NumPy docstring format, checked by a test, and
+  Sphinx now renders that format.
+- Corrected load combinations, directions and limit states in several docstrings.
+- Added regression tests, including hand calculations from pull request #6.
+
+### Credits
+
+Thanks to Mikhail Nezhinsky ([@Nezhinskiy](https://github.com/Nezhinskiy)) for
+finding and fixing the punching shear errors in
+[#6](https://github.com/kunle009/FoundationDesign/pull/6), and for the hand
+calculations that identified the errors in how column moments were added.
+
 ## 0.1.3 - 2026-12-26
 
 ### Compatibility

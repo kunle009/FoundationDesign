@@ -4,21 +4,63 @@ import math
 
 
 def assert_positive_number(n, name):
-    """Assert that an input is a finite, nonnegative number."""
+    """
+    Assert that an input is a finite, nonnegative number.
+
+    Parameters
+    ----------
+    n : int or float
+        Value to check.
+    name : str
+        Name of the input, used in the error message.
+
+    Raises
+    ------
+    ValueError
+        If the value is not a finite number, or is negative.
+    """
     assert_number(n, name)
     if n < 0:
         raise ValueError(f"The value for '{name}' should be >= 0, not {n}")
 
 
 def assert_strictly_positive_number(n, name):
-    """Assert that an input is finite and strictly greater than zero."""
+    """
+    Assert that an input is finite and strictly greater than zero.
+
+    Parameters
+    ----------
+    n : int or float
+        Value to check.
+    name : str
+        Name of the input, used in the error message.
+
+    Raises
+    ------
+    ValueError
+        If the value is not a finite number greater than zero.
+    """
     assert_number(n, name)
     if n <= 0:
         raise ValueError(f"The value for '{name}' should be > 0, not {n}")
 
 
 def assert_number(n, name):
-    """Assert that an input is a number."""
+    """
+    Assert that an input is a finite number.
+
+    Parameters
+    ----------
+    n : int or float
+        Value to check.
+    name : str
+        Name of the input, used in the error message.
+
+    Raises
+    ------
+    ValueError
+        If the value is not an integer or a finite float.
+    """
     if type(n) not in [int, float]:
         raise ValueError(
             f"The value for '{name}' should be an integer or a float, not a {type(n)}."
@@ -28,7 +70,21 @@ def assert_number(n, name):
 
 
 def assert_nonnegative_finite_number(n, name):
-    """Assert that an input is a finite number greater than or equal to zero."""
+    """
+    Assert that an input is a finite number greater than or equal to zero.
+
+    Parameters
+    ----------
+    n : int or float
+        Value to check.
+    name : str
+        Name of the input, used in the error message.
+
+    Raises
+    ------
+    ValueError
+        If the value is not a finite number, or is negative.
+    """
     assert_number(n, name)
     if n < 0:
         raise ValueError(f"The value for '{name}' should be finite and >= 0, not {n}.")
@@ -43,11 +99,31 @@ def validate_column_footprint(
     foundation_width,
     other_column_geometry=None,
 ):
-    """Validate column extents and, when supplied, a positive gap to another column.
+    """
+    Validate column extents and, when supplied, a positive gap to another column.
 
-    Dimensions, positions, and foundation bounds are in millimetres. The other
-    column geometry, when present, is ``(length, width, x_position, y_position)``
-    in metres, matching the combined-footing object's stored representation.
+    Parameters
+    ----------
+    column_length : float
+        Column size along x in mm.
+    column_width : float
+        Column size along y in mm.
+    col_pos_xdir : float
+        Column centre position along x in mm.
+    col_pos_ydir : float
+        Column centre position along y in mm.
+    foundation_length : float
+        Foundation size along x in mm.
+    foundation_width : float
+        Foundation size along y in mm.
+    other_column_geometry : list, optional
+        Length, width, x position and y position of the other column in m.
+
+    Raises
+    ------
+    ValueError
+        If the column is not fully on the foundation or does not leave a gap to the other
+        column.
     """
     if not (
         column_length / 2
@@ -76,13 +152,45 @@ def validate_column_footprint(
 
 
 def assert_length(l, num, name):
-    """Assert that a sequence has the specified length."""
+    """
+    Assert that a sequence has the specified length.
+
+    Parameters
+    ----------
+    l : sequence
+        Sequence to check.
+    num : int
+        Required length.
+    name : str
+        Name of the input, used in the error message.
+
+    Raises
+    ------
+    ValueError
+        If the length is different.
+    """
     if len(l) != num:
         raise ValueError(f"The length of '{name}' should be {num} not {len(l)}.")
 
 
 def assert_list_contents(l, content, name):
-    """Assert that every item in a sequence belongs to the allowed values."""
+    """
+    Assert that every item in a sequence belongs to the allowed values.
+
+    Parameters
+    ----------
+    l : sequence
+        Items to check.
+    content : sequence
+        Allowed values.
+    name : str
+        Name of the input, used in the error message.
+
+    Raises
+    ------
+    ValueError
+        If an item is not an allowed value.
+    """
     for a in l:
         if a not in content:
             raise ValueError(
@@ -92,7 +200,23 @@ def assert_list_contents(l, content, name):
 
 
 def assert_contents(var, content, name):
-    """Assert that a variable is within a specific subset of available values"""
+    """
+    Assert that a variable is within a specific subset of available values
+
+    Parameters
+    ----------
+    var : object
+        Value to check.
+    content : sequence
+        Allowed values.
+    name : str
+        Name of the input, used in the error message.
+
+    Raises
+    ------
+    ValueError
+        If the value is not an allowed value.
+    """
 
     var = [var]
     for a in var:
@@ -104,19 +228,67 @@ def assert_contents(var, content, name):
 
 
 def assert_input_limit(l, num, name):
-    """Assert that a numeric value is greater than or equal to a minimum."""
+    """
+    Assert that a numeric value is greater than or equal to a minimum.
+
+    Parameters
+    ----------
+    l : int or float
+        Value to check.
+    num : int or float
+        Minimum allowed value.
+    name : str
+        Name of the input, used in the error message.
+
+    Raises
+    ------
+    ValueError
+        If the value is below the minimum.
+    """
     if l < num:
         raise ValueError(f"The value of '{name}' should be greater than {num} not {l}.")
 
 
 def assert_maximum_input_limit(l, num, name):
-    """Assert that a numeric value is less than or equal to a maximum."""
+    """
+    Assert that a numeric value is less than or equal to a maximum.
+
+    Parameters
+    ----------
+    l : int or float
+        Value to check.
+    num : int or float
+        Maximum allowed value.
+    name : str
+        Name of the input, used in the error message.
+
+    Raises
+    ------
+    ValueError
+        If the value is above the maximum.
+    """
     if l > num:
         raise ValueError(f"The value of '{name}' should be less than {num} not {l}.")
 
 
 def assert_input_range(name, value, range_of_values):
-    """Assert that a value is one of the allowed values."""
+    """
+    Assert that a value is one of the allowed values.
+
+    Parameters
+    ----------
+    name : str
+        Name of the input, used in the error message.
+    value : int or float
+        Value to check.
+    range_of_values : sequence
+        Allowed values.
+
+    Raises
+    ------
+    ValueError
+        If the value is not an allowed value.
+    """
     if value not in range_of_values:
         raise ValueError(
             f"The value for '{name}' should be in the range of {range_of_values} not {value}mm"

@@ -16,6 +16,7 @@ from indeterminatebeam import (
     TrapezoidalLoadV,
     DistributedLoadV,
     PointLoad,
+    PointTorque,
 )
 
 # Local Application Imports
@@ -28,11 +29,17 @@ from FoundationDesign.datavalidation import (
     validate_column_footprint,
 )
 from FoundationDesign.concretedesignfunc import (
+    punching_perimeter,
+    punching_perimeter_moduli,
+    punching_face_perimeter,
+    punching_shear_resistance,
+    punching_shear_stress,
+    soil_pressure_relief,
     bending_reinforcement,
     minimum_steel,
     shear_stress_check_1d,
-    column_punching_coefficient_k,
     reinforcement_provision,
+    provided_steel_status,
 )
 
 
@@ -321,15 +328,15 @@ class CombinedFootingAnalysis:
         ----------
         permanent_horizontal_load_xdir : float, optional
             Represents permanent horizontal loads acting in the x direction at the base of
-            the column.Positive loads act from left to right while negative loads loads act
+            the column.Positive loads act from left to right while negative loads act
             from right to left.(default unit = kN), by default 0
         imposed_horizontal_load_xdir : float, optional
             Represents imposed horizontal loads acting in the x direction at the base of
-            the column.Positive loads act from left to right while negative loads loads act
+            the column.Positive loads act from left to right while negative loads act
             from right to left.(default unit = kN), by default 0
         wind_horizontal_load_xdir : float, optional
             Represents wind horizontal loads acting in the x direction at the base of the column.
-            Positive loads act from left to right while negative loads loads act from right to
+            Positive loads act from left to right while negative loads act from right to
             left.(default unit = kN), by default 0
         """
         # data validation for inputs
@@ -367,15 +374,15 @@ class CombinedFootingAnalysis:
         ----------
         permanent_horizontal_load_ydir : float, optional
             Represents permanent horizontal loads acting in the y direction at the base of the column.
-            Positive loads act from bottom to top while negative loads loads act from top to bottom.
+            Positive loads act from bottom to top while negative loads act from top to bottom.
             (default unit = kN), by default 0
         imposed_horizontal_load_ydir : float, optional
             Represents imposed horizontal loads acting in the y direction at the base of the column.
-            Positive loads act from bottom to top while negative loads loads act from top to bottom.
+            Positive loads act from bottom to top while negative loads act from top to bottom.
             (default unit = kN), by default 0
         wind_horizontal_load_ydir : float, optional
             Represents wind horizontal loads acting in the y direction at the base of the column.
-            Positive loads act from bottom to top while negative loads loads act from top to bottom.
+            Positive loads act from bottom to top while negative loads act from top to bottom.
             (default unit = kN), by default 0
         """
         # data validation for inputs
@@ -524,15 +531,15 @@ class CombinedFootingAnalysis:
         ----------
         permanent_horizontal_load_xdir : float, optional
             Represents permanent horizontal loads acting in the x direction at the base of the column.
-            Positive loads act from left to right while negative loads loads act from right to left.
+            Positive loads act from left to right while negative loads act from right to left.
             (default unit = kN), by default 0
         imposed_horizontal_load_xdir : float, optional
             Represents imposed horizontal loads acting in the x direction at the base of the column.
-            Positive loads act from left to right while negative loads loads act from right to left.
+            Positive loads act from left to right while negative loads act from right to left.
             (default unit = kN), by default 0
         wind_horizontal_load_xdir : float, optional
             Represents wind horizontal loads acting in the x direction at the base of the column.
-            Positive loads act from left to right while negative loads loads act from right to left.
+            Positive loads act from left to right while negative loads act from right to left.
             (default unit = kN), by default 0
         """
         # data validation for inputs
@@ -570,15 +577,15 @@ class CombinedFootingAnalysis:
         ----------
         permanent_horizontal_load_ydir : float, optional
             Represents permanent horizontal loads acting in the y direction at the base of the column.
-            Positive loads act from bottom to top while negative loads loads act from top to bottom.
+            Positive loads act from bottom to top while negative loads act from top to bottom.
             (default unit = kN), by default 0
         imposed_horizontal_load_ydir : float, optional
             Represents imposed horizontal loads acting in the y direction at the base of the column.
-            Positive loads act from bottom to top while negative loads loads act from top to bottom.
+            Positive loads act from bottom to top while negative loads act from top to bottom.
             (default unit = kN), by default 0
         wind_horizontal_load_ydir : float, optional
             Represents wind horizontal loads acting in the y direction at the base of the column.
-            Positive loads act from bottom to top while negative loads loads act from top to bottom.
+            Positive loads act from bottom to top while negative loads act from top to bottom.
             (default unit = kN), by default 0
         """
         # data validation for inputs
@@ -702,7 +709,7 @@ class CombinedFootingAnalysis:
             Soil unit weight in kN/m^3. The default value is 18 kN/m^3.
         concrete_unit_weight : float, optional
             Concrete unit weight in kN/m^3. The default value is 24 kN/m^3.
-        consider_self_weight : Bool, optional
+        consider_self_weight : bool, optional
             If true, include concrete self-weight intensity in the returned values.
 
         Returns
@@ -745,10 +752,18 @@ class CombinedFootingAnalysis:
             return list(foundation_loads)
 
     def plot_geometry(self, show_plot=True):
-        """Plot the footing and both column footprints.
+        """
+        Plots the footing and both column footprints.
 
-        Returns the Plotly figure when ``show_plot`` is false; otherwise the
-        figure is displayed and the method returns ``None``.
+        Parameters
+        ----------
+        show_plot : bool, default True
+            If True the figure is displayed, otherwise it is returned.
+
+        Returns
+        -------
+        plotly.graph_objs.Figure or None
+            The figure when ``show_plot`` is False, otherwise None.
         """
         fig_plan = go.Figure()
         y = [0, 0, self.foundation_width, self.foundation_width, 0]
@@ -983,10 +998,17 @@ class CombinedFootingAnalysis:
         -------
         float
             the eccentricity of the foundation in x direction units are in mm.
+
+        Raises
+        ------
+        ValueError
+            If the total vertical force is zero.
         """
         total_vertical_force = self.total_force_Z_dir_sls()
         if total_vertical_force == 0:
-            raise ValueError("Eccentricity is undefined when total vertical force is zero.")
+            raise ValueError(
+                "Eccentricity is undefined when total vertical force is zero."
+            )
         ex = (self.total_moments_X_direction_sls() / total_vertical_force) - (
             self.foundation_length / 2
         )
@@ -1001,10 +1023,17 @@ class CombinedFootingAnalysis:
         -------
         float
             the eccentricity of the foundation in y direction units are in mm.
+
+        Raises
+        ------
+        ValueError
+            If the total vertical force is zero.
         """
         total_vertical_force = self.total_force_Z_dir_sls()
         if total_vertical_force == 0:
-            raise ValueError("Eccentricity is undefined when total vertical force is zero.")
+            raise ValueError(
+                "Eccentricity is undefined when total vertical force is zero."
+            )
         ey = (self.total_moments_Y_direction_sls() / total_vertical_force) - (
             self.foundation_width / 2
         )
@@ -1126,9 +1155,9 @@ class CombinedFootingAnalysis:
         """
         minimum_pad_pressure = min(self.pad_base_pressures_sls())
         maximum_pad_pressure = max(self.pad_base_pressures_sls())
-        if (minimum_pad_pressure <= self.soil_bearing_capacity) and (
-            maximum_pad_pressure <= self.soil_bearing_capacity
-        ):
+        if minimum_pad_pressure < 0:
+            status = "Fail - Negative base pressure: part of the base lifts off, so the linear pressures are not valid"
+        elif maximum_pad_pressure <= self.soil_bearing_capacity:
             status = "PASS - Presumed bearing capacity exceeds design base pressure"
         else:
             status = "Fail - Presumed bearing capacity lesser than design base pressure"
@@ -1143,10 +1172,18 @@ class CombinedFootingAnalysis:
         Calculates the minimum area of base required taking into account the moments
         imposed on the foundation. Should be used as a rough estimate not a definitive guide.
 
+        The smallest square base, in 50mm steps, that keeps the pressure within the soil bearing
+        capacity without uplift is used.
+
         Returns
         -------
         float
             Minimum Area required in m2.
+
+        Raises
+        ------
+        ValueError
+            If no square base up to 40.45m wide is large enough.
         """
         for x, y in zip(np.arange(1, 40.5, 0.05), np.arange(1, 40.5, 0.05)):
             x = np.round(x, 3)
@@ -1208,12 +1245,15 @@ class CombinedFootingAnalysis:
             )
             ex = Mdx / total_force_Z_direction - x / 2
             ey = Mdy / total_force_Z_direction - y / 2
-            lhs = total_force_Z_direction * (
-                (1 + ((6 * ex) / x) + ((6 * ey) / y)) / (x * y)
-            )
-            lower = self.soil_bearing_capacity - 10
-            if round(lhs) in range(lower, self.soil_bearing_capacity):
+            variation = 6 * abs(ex) / x + 6 * abs(ey) / y
+            maximum_pressure = total_force_Z_direction * (1 + variation) / (x * y)
+            # first size within the bearing capacity and without uplift
+            if maximum_pressure <= self.soil_bearing_capacity and variation <= 1:
                 break
+        else:
+            raise ValueError(
+                f"No square base up to {x}m satisfies the soil bearing capacity."
+            )
         minimum_area = x * y
         return round(minimum_area, 3)
 
@@ -1406,11 +1446,15 @@ class CombinedFootingAnalysis:
         """
         Plots the optimized geometry.
 
+        Parameters
+        ----------
+        show_plot : bool, default True
+            If True the figure is displayed, otherwise it is returned.
+
         Returns
         -------
         plotly.graph_objs.Figure or None
-            The figure when ``show_plot`` is false; otherwise the plot is shown
-            and the method returns ``None``.
+            The figure when ``show_plot`` is False, otherwise None.
         """
         try:
             col1_pos_xdir = self.foundation_geometry_optimizer()[0]
@@ -1724,10 +1768,17 @@ class CombinedFootingAnalysis:
         -------
         float
             the eccentricity of the foundation in x direction units are in mm.
+
+        Raises
+        ------
+        ValueError
+            If the total vertical force is zero.
         """
         total_vertical_force = self.total_force_Z_dir_uls()
         if total_vertical_force == 0:
-            raise ValueError("Eccentricity is undefined when total vertical force is zero.")
+            raise ValueError(
+                "Eccentricity is undefined when total vertical force is zero."
+            )
         ex = (self.total_moments_X_direction_uls() / total_vertical_force) - (
             self.foundation_length / 2
         )
@@ -1742,10 +1793,17 @@ class CombinedFootingAnalysis:
         -------
         float
             the eccentricity of the foundation in y direction units are in mm.
+
+        Raises
+        ------
+        ValueError
+            If the total vertical force is zero.
         """
         total_vertical_force = self.total_force_Z_dir_uls()
         if total_vertical_force == 0:
-            raise ValueError("Eccentricity is undefined when total vertical force is zero.")
+            raise ValueError(
+                "Eccentricity is undefined when total vertical force is zero."
+            )
         ey = (self.total_moments_Y_direction_uls() / total_vertical_force) - (
             self.foundation_width / 2
         )
@@ -1760,13 +1818,13 @@ class CombinedFootingAnalysis:
         Returns
         -------
         q1 : float
-            base pressure at sls located at the bottom left corner of the pad foundation in kN/m2
+            base pressure at uls located at the bottom left corner of the pad foundation in kN/m2
         q2 : float
-            base pressure at sls located at the top left corner of the pad foundation in kN/m2
+            base pressure at uls located at the top left corner of the pad foundation in kN/m2
         q3 : float
-            base pressure at sls located at the bottom right corner of the pad foundation in kN/m2
+            base pressure at uls located at the bottom right corner of the pad foundation in kN/m2
         q4 : float
-            base pressure at sls located at the top right corner of the pad foundation in kN/m2
+            base pressure at uls located at the top right corner of the pad foundation in kN/m2
         """
         q1 = self.total_force_Z_dir_uls() * (
             (
@@ -1883,9 +1941,9 @@ class CombinedFootingAnalysis:
 
     def base_pressure_rate_of_change_Y(self):
         """
-        Calculates the rate of change of the base pressure at each meter of the foundation length
+        Calculates the rate of change of the base pressure at each meter of the foundation width
         using Ultimate Limit State combination.This would be used for analysing the shear and bending
-        moment diagram along X direction.
+        moment diagram along Y direction.
 
         Returns
         -------
@@ -1970,7 +2028,7 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
             - (bar_diameterY / 2)
             - bar_diameterX
         ) / 1000
-        self.beta = 1
+        self.beta = 0
 
         # data validation for inputs
         assert_input_range("Fck", fck, [16, 20, 25, 30, 32, 35, 37, 40, 45, 55])
@@ -1982,6 +2040,41 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
         assert_input_range(
             "bar_diameterY", bar_diameterY, [8, 10, 12, 16, 20, 25, 32, 40]
         )
+
+    def __column_torques(self, direction, position):
+        """
+        Converts the design column moments, plus horizontal load times thickness, to beam torques.
+
+        Parameters
+        ----------
+        direction : str
+            Load direction, "x" or "y".
+        position : int
+            Index of the column position in the column geometry list, 2 for x and 3 for y.
+
+        Returns
+        -------
+        list of PointTorque
+            One torque for each column.
+        """
+        base = self.CombinedFootingAnalysis
+        factors = [
+            base.uls_strength_factor_permanent,
+            base.uls_strength_factor_imposed,
+            base.uls_strength_factor_imposed,
+        ]
+        torques = []
+        for number in (1, 2):
+            moment = np.dot(
+                factors, getattr(base, f"column_{number}_moments_{direction}dir")
+            ) + base.foundation_thickness * np.dot(
+                factors,
+                getattr(base, f"column_{number}_horizontal_loads_{direction}dir"),
+            )
+            geometry = getattr(base, f"column_{number}_geometry")
+            # PointTorque is anticlockwise positive, hence the minus sign
+            torques.append(PointTorque(-float(moment) * 1000, geometry[position]))
+        return torques
 
     def __loading_diagrams_X_dir(self):
         """
@@ -1995,13 +2088,12 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
             class of the IndeterminateBeam package.
         """
         foundation = Beam(self.CombinedFootingAnalysis.foundation_length)
+        # Column loads, column moments and soil pressure are in equilibrium, so this
+        # single support only holds the model and carries no load.
         support_a = Support(
-            self.CombinedFootingAnalysis.column_1_geometry[2], (1, 1, 0)
+            self.CombinedFootingAnalysis.column_1_geometry[2], (1, 1, 1)
         )
-        support_b = Support(
-            self.CombinedFootingAnalysis.column_2_geometry[2], (1, 1, 0)
-        )
-        foundation.add_supports(support_a, support_b)
+        foundation.add_supports(support_a)
         left_load = (
             self.CombinedFootingAnalysis.base_pressure_rate_of_change_X()[0] * 1000
         )
@@ -2048,36 +2140,27 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
             )
         elif sum(fdn_loads) == 0.00:
             foundation.add_loads(foundation_load1, point_load_1, point_load_2)
+        foundation.add_loads(*self.__column_torques("x", 2))
         return foundation
 
     def __loading_diagrams_Y_dir(self):
         """
         Creates an analysis model for the foundation that would then be analysed to get
-        the design forces along the x direction.
+        the design forces along the y direction.
 
         Returns
         -------
         Object
-            foundation loading diagram in the x direction wrapped around the beam class
+            foundation loading diagram in the y direction wrapped around the beam class
             of the IndeterminateBeam package.
         """
         foundation = Beam(self.CombinedFootingAnalysis.foundation_width)
-        column_1_pos_ydir = self.CombinedFootingAnalysis.column_1_geometry[3]
-        column_2_pos_ydir = self.CombinedFootingAnalysis.column_2_geometry[3]
-
-        if column_1_pos_ydir == column_2_pos_ydir:
-            support_a = Support(
-                self.CombinedFootingAnalysis.column_1_geometry[3], (1, 1, 1)
-            )
-            foundation.add_supports(support_a)
-        elif column_1_pos_ydir != column_2_pos_ydir:
-            support_a = Support(
-                self.CombinedFootingAnalysis.column_1_geometry[3], (1, 1, 0)
-            )
-            support_b = Support(
-                self.CombinedFootingAnalysis.column_2_geometry[3], (1, 1, 0)
-            )
-            foundation.add_supports(support_a, support_b)
+        # Column loads, column moments and soil pressure are in equilibrium, so this
+        # single support only holds the model and carries no load.
+        support_a = Support(
+            self.CombinedFootingAnalysis.column_1_geometry[3], (1, 1, 1)
+        )
+        foundation.add_supports(support_a)
         left_load = (
             self.CombinedFootingAnalysis.base_pressure_rate_of_change_Y()[0] * 1000
         )
@@ -2124,7 +2207,38 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
             )
         elif sum(fdn_loads) == 0.00:
             foundation.add_loads(foundation_load1, point_load_1, point_load_2)
+        foundation.add_loads(*self.__column_torques("y", 3))
         return foundation
+
+    def __analysed_beam(self, direction):
+        """
+        Returns the analysed beam model, solving it again only when the footing changes.
+
+        Parameters
+        ----------
+        direction : str
+            Direction of the beam model, "X" or "Y".
+
+        Returns
+        -------
+        Beam
+            Analysed beam object of the IndeterminateBeam package.
+        """
+        base = self.CombinedFootingAnalysis
+        state = (
+            base.uls_strength_factor_permanent,
+            base.uls_strength_factor_imposed,
+            repr(sorted(vars(base).items())),
+        )
+        cache = self.__dict__.setdefault("_beam_cache", {})
+        if direction not in cache or cache[direction][0] != state:
+            if direction == "X":
+                beam = self.__loading_diagrams_X_dir()
+            else:
+                beam = self.__loading_diagrams_Y_dir()
+            beam.analyse()
+            cache[direction] = (state, beam)
+        return cache[direction][1]
 
     def plot_foundation_loading_X(self, show_plot=True):
         """
@@ -2132,6 +2246,16 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
         of the soil loads and concrete own load acting as a udl over the foundation
         length and a soil pressure acting underneath the foundation along the
         foundation length.
+
+        Parameters
+        ----------
+        show_plot : bool, default True
+            If True the figure is displayed, otherwise it is returned.
+
+        Returns
+        -------
+        plotly.graph_objs.Figure or None
+            The figure when ``show_plot`` is False, otherwise None.
         """
         foundationx = self.__loading_diagrams_X_dir()
         fig = foundationx.plot_beam_diagram()
@@ -2147,6 +2271,16 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
         Shows the load acting on the foundation in the Y direction this consists of the soil
         loads and concrete own load acting as a udl over the foundation width and a soil
         pressure acting underneath the foundation along the foundation width.
+
+        Parameters
+        ----------
+        show_plot : bool, default True
+            If True the figure is displayed, otherwise it is returned.
+
+        Returns
+        -------
+        plotly.graph_objs.Figure or None
+            The figure when ``show_plot`` is False, otherwise None.
         """
         foundationy = self.__loading_diagrams_Y_dir()
         fig = foundationy.plot_beam_diagram()
@@ -2161,6 +2295,16 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
         """
         Plots the foundation bending moment diagram along X direction showing the design
         moment at the face of the column.
+
+        Parameters
+        ----------
+        show_plot : bool, default True
+            If True the figure is displayed, otherwise it is returned.
+
+        Returns
+        -------
+        plotly.graph_objs.Figure or None
+            The figure when ``show_plot`` is False, otherwise None.
         """
         foundation = self.__loading_diagrams_X_dir()
         foundation.analyse()
@@ -2189,8 +2333,20 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
             return fig1
 
     def plot_bending_moment_Y(self, show_plot=True):
-        """Plot the foundation bending moment diagram along Y direction showing the design moment
-        at the face of the column"""
+        """
+        Plot the foundation bending moment diagram along Y direction showing the design moment
+        at the face of the column
+
+        Parameters
+        ----------
+        show_plot : bool, default True
+            If True the figure is displayed, otherwise it is returned.
+
+        Returns
+        -------
+        plotly.graph_objs.Figure or None
+            The figure when ``show_plot`` is False, otherwise None.
+        """
         foundation = self.__loading_diagrams_Y_dir()
         foundation.analyse()
         column_1_pos_ydir = self.CombinedFootingAnalysis.column_1_geometry[3]
@@ -2234,6 +2390,16 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
         """
         Plots the foundation shear force diagram along X direction showing the design
         shear force at a distance 1d from the column face.
+
+        Parameters
+        ----------
+        show_plot : bool, default True
+            If True the figure is displayed, otherwise it is returned.
+
+        Returns
+        -------
+        plotly.graph_objs.Figure or None
+            The figure when ``show_plot`` is False, otherwise None.
         """
         foundation = self.__loading_diagrams_X_dir()
         foundation.analyse()
@@ -2265,6 +2431,16 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
         """
         Plots the foundation shear force diagram along Y direction showing the design
         shear force at a distance 1d from the column face.
+
+        Parameters
+        ----------
+        show_plot : bool, default True
+            If True the figure is displayed, otherwise it is returned.
+
+        Returns
+        -------
+        plotly.graph_objs.Figure or None
+            The figure when ``show_plot`` is False, otherwise None.
         """
         foundation = self.__loading_diagrams_Y_dir()
         foundation.analyse()
@@ -2317,8 +2493,7 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
         list of float
             Negative and positive design bending moments in kN m, in that order.
         """
-        foundation = self.__loading_diagrams_X_dir()
-        foundation.analyse()
+        foundation = self.__analysed_beam("X")
         point_1 = (
             self.CombinedFootingAnalysis.column_1_geometry[2]
             - self.CombinedFootingAnalysis.column_1_geometry[0] / 2
@@ -2352,8 +2527,7 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
         list of float
             Negative and positive design bending moments in kN m, in that order.
         """
-        foundation = self.__loading_diagrams_Y_dir()
-        foundation.analyse()
+        foundation = self.__analysed_beam("Y")
         column_1_pos_ydir = self.CombinedFootingAnalysis.column_1_geometry[3]
         column_2_pos_ydir = self.CombinedFootingAnalysis.column_2_geometry[3]
         if column_1_pos_ydir == column_2_pos_ydir:
@@ -2404,8 +2578,7 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
         float
             design shear force in x direction (default unit - kN)
         """
-        foundation = self.__loading_diagrams_X_dir()
-        foundation.analyse()
+        foundation = self.__analysed_beam("X")
         x1 = self.CombinedFootingAnalysis.column_1_geometry[2] - (
             self.CombinedFootingAnalysis.column_1_geometry[0] / 2 + self.dx
         )
@@ -2437,8 +2610,7 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
         float
             design shear force in y direction (default unit - kN)
         """
-        foundation = self.__loading_diagrams_Y_dir()
-        foundation.analyse()
+        foundation = self.__analysed_beam("Y")
         column_1_pos_ydir = self.CombinedFootingAnalysis.column_1_geometry[3]
         column_2_pos_ydir = self.CombinedFootingAnalysis.column_2_geometry[3]
         if column_1_pos_ydir == column_2_pos_ydir:
@@ -2482,10 +2654,12 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
         Returns
         -------
         dict
-            Required reinforcement area per metre for both columns and compression-reinforcement status.
+            Required reinforcement area per metre for the top and bottom steel, in
+            that order, and compression-reinforcement status.
         """
         Med = np.array(self.get_design_moment_X())
         area_required_per_m = np.ones(2)
+        compression_status = None
         for i in np.arange(0, 2, 1):
             area_of_steel_required_calc = bending_reinforcement(
                 Med[i],
@@ -2494,7 +2668,9 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
                 self.fyk,
                 self.CombinedFootingAnalysis.foundation_width * 1000,
             )
-            compression_status = area_of_steel_required_calc["compression_status"]
+            compression_status = (
+                compression_status or area_of_steel_required_calc["compression_status"]
+            )
             area_of_steel_required_calc = area_of_steel_required_calc["area_of_steel"]
 
             area_of_steel_required = max(
@@ -2521,8 +2697,8 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
         Returns
         -------
         list of list
-            One ``[steel_class, bar_diameter, spacing, provided_area]`` list per
-            column. Diameters and spacing are in mm; area is in mm^2/m.
+            One ``[steel_class, bar_diameter, spacing, provided_area]`` list for
+            the top steel, then one for the bottom steel. Diameters and spacing are in mm; area is in mm^2/m.
         """
         # In developing the web front end version of this code there would be a combobox
         # that includes
@@ -2536,11 +2712,19 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
         result = []
         for i in range(0, 2, 1):
             result.append(reinforcement_provision(as_required[i], self.fyk))
+        if getattr(self, "_as_override_x", None) is not None:
+            result[1][3] = self._as_override_x
         return result
 
     def reinforcement_prov_flexure_X_dir_TOP(self, area_of_steel_provided=None):
         """
         Calculates the area of steel to be provided along the x direction of the foundation
+
+        Parameters
+        ----------
+        area_of_steel_provided : float, optional
+            Steel area chosen by the user in mm2/m. It is checked against the required area. By
+            default bars are selected automatically.
 
         Returns
         -------
@@ -2559,26 +2743,39 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
         bar_spacing = steel_bars[2]
         area_provided = steel_bars[3]
 
+        user_area = None
         if area_of_steel_provided is not None:
             try:
                 user_provided_area = float(area_of_steel_provided)
                 area_provided = user_provided_area
+                user_area = user_provided_area
             except ValueError:
                 print(
                     "Invalid input for user-provided area. Using the default calculated area."
                 )
 
+        status = f"Provide {steel_label}{bar_dia} bars spaced at {bar_spacing}mm c/c TOP.The area provided is {area_provided}mm\u00b2/m parallel to the {self.CombinedFootingAnalysis.foundation_length}m side"
+        if user_area is not None:
+            status = provided_steel_status(
+                user_area, self.area_of_steel_reqd_X_dir()["area_required_per_m"][0]
+            )
         return {
             "steel_label": steel_label,
             "bar_diameter": bar_dia,
             "bar_spacing": bar_spacing,
             "area_provided": area_provided,
-            "status": f"Provide {steel_label}{bar_dia} bars spaced at {bar_spacing}mm c/c TOP.The area provided is {area_provided}mm\u00b2/m parallel to the {self.CombinedFootingAnalysis.foundation_length}m side",
+            "status": status,
         }
 
     def reinforcement_prov_flexure_X_dir_Bottom(self, area_of_steel_provided=None):
         """
         Calculates the area of steel to be provided along the x direction of the foundation
+
+        Parameters
+        ----------
+        area_of_steel_provided : float, optional
+            Steel area chosen by the user in mm2/m. It is checked against the required area and
+            used in the shear checks. By default bars are selected automatically.
 
         Returns
         -------
@@ -2601,17 +2798,24 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
             try:
                 user_provided_area = float(area_of_steel_provided)
                 area_provided = user_provided_area
+                self._as_override_x = user_provided_area
             except ValueError:
                 print(
                     "Invalid input for user-provided area. Using the default calculated area."
                 )
 
+        user_area = getattr(self, "_as_override_x", None)
+        status = f"Provide {steel_label}{bar_dia} bars spaced at {bar_spacing}mm c/c BOTTOM.The area provided is {area_provided}mm\u00b2/m parallel to the {self.CombinedFootingAnalysis.foundation_length}m side"
+        if user_area is not None:
+            status = provided_steel_status(
+                user_area, self.area_of_steel_reqd_X_dir()["area_required_per_m"][1]
+            )
         return {
             "steel_label": steel_label,
             "bar_diameter": bar_dia,
             "bar_spacing": bar_spacing,
             "area_provided": area_provided,
-            "status": f"Provide {steel_label}{bar_dia} bars spaced at {bar_spacing}mm c/c BOTTOM.The area provided is {area_provided}mm\u00b2/m parallel to the {self.CombinedFootingAnalysis.foundation_length}m side",
+            "status": status,
         }
 
     def area_of_steel_reqd_Y_dir(self):
@@ -2621,19 +2825,23 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
         Returns
         -------
         dict
-            Required reinforcement area per metre for both columns and compression-reinforcement status.
+            Required reinforcement area per metre for the top and bottom steel, in
+            that order, and compression-reinforcement status.
         """
         Med = np.array(self.get_design_moment_Y())
         area_required_per_m = np.ones(2)
+        compression_status = None
         for i in np.arange(0, 2, 1):
             area_of_steel_required_calc = bending_reinforcement(
                 Med[i],
-                self.dx,
+                self.dy,
                 self.fck,
                 self.fyk,
                 self.CombinedFootingAnalysis.foundation_length * 1000,
             )
-            compression_status = area_of_steel_required_calc["compression_status"]
+            compression_status = (
+                compression_status or area_of_steel_required_calc["compression_status"]
+            )
             area_of_steel_required_calc = area_of_steel_required_calc["area_of_steel"]
             area_of_steel_required = max(
                 area_of_steel_required_calc,
@@ -2641,7 +2849,7 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
                     self.fck,
                     self.fyk,
                     self.CombinedFootingAnalysis.foundation_length * 1000,
-                    self.dx,
+                    self.dy,
                 ),
             )
             area_required_per_m[i] = (
@@ -2659,8 +2867,8 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
         Returns
         -------
         list of list
-            One ``[steel_class, bar_diameter, spacing, provided_area]`` list per
-            column. Diameters and spacing are in mm; area is in mm^2/m.
+            One ``[steel_class, bar_diameter, spacing, provided_area]`` list for
+            the top steel, then one for the bottom steel. Diameters and spacing are in mm; area is in mm^2/m.
         """
         # In developing the web front end version of this code there would be a
         # combobox that includes the bar diameters and equivalent reinforcement
@@ -2671,11 +2879,19 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
         result = []
         for i in range(0, 2, 1):
             result.append(reinforcement_provision(as_required[i], self.fyk))
+        if getattr(self, "_as_override_y", None) is not None:
+            result[1][3] = self._as_override_y
         return result
 
     def reinforcement_prov_flexure_Y_dir_Top(self, area_of_steel_provided=None):
         """
         Calculates the area of steel to be provided along the y direction of the foundation
+
+        Parameters
+        ----------
+        area_of_steel_provided : float, optional
+            Steel area chosen by the user in mm2/m. It is checked against the required area. By
+            default bars are selected automatically.
 
         Returns
         -------
@@ -2694,26 +2910,39 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
         bar_spacing = steel_bars[2]
         area_provided = steel_bars[3]
 
+        user_area = None
         if area_of_steel_provided is not None:
             try:
                 user_provided_area = float(area_of_steel_provided)
                 area_provided = user_provided_area
+                user_area = user_provided_area
             except ValueError:
                 print(
                     "Invalid input for user-provided area. Using the default calculated area."
                 )
 
+        status = f"Provide {steel_label}{bar_dia} bars spaced at {bar_spacing}mm c/c TOP. The area provided is {area_provided}mm\u00b2/m parallel to the {self.CombinedFootingAnalysis.foundation_width}m side"
+        if user_area is not None:
+            status = provided_steel_status(
+                user_area, self.area_of_steel_reqd_Y_dir()["area_required_per_m"][0]
+            )
         return {
             "steel_label": steel_label,
             "bar_diameter": bar_dia,
             "bar_spacing": bar_spacing,
             "area_provided": area_provided,
-            "status": f"Provide {steel_label}{bar_dia} bars spaced at {bar_spacing}mm c/c TOP. The area provided is {area_provided}mm\u00b2/m parallel to the {self.CombinedFootingAnalysis.foundation_width}m side",
+            "status": status,
         }
 
     def reinforcement_prov_flexure_Y_dir_Bottom(self, area_of_steel_provided=None):
         """
         Calculates the area of steel to be provided along the y direction of the foundation
+
+        Parameters
+        ----------
+        area_of_steel_provided : float, optional
+            Steel area chosen by the user in mm2/m. It is checked against the required area and
+            used in the shear checks. By default bars are selected automatically.
 
         Returns
         -------
@@ -2736,17 +2965,24 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
             try:
                 user_provided_area = float(area_of_steel_provided)
                 area_provided = user_provided_area
+                self._as_override_y = user_provided_area
             except ValueError:
                 print(
                     "Invalid input for user-provided area. Using the default calculated area."
                 )
 
+        user_area = getattr(self, "_as_override_y", None)
+        status = f"Provide {steel_label}{bar_dia} bars spaced at {bar_spacing}mm c/c Bottom.The area provided is {area_provided}mm\u00b2/m parallel to the {self.CombinedFootingAnalysis.foundation_width}m side"
+        if user_area is not None:
+            status = provided_steel_status(
+                user_area, self.area_of_steel_reqd_Y_dir()["area_required_per_m"][1]
+            )
         return {
             "steel_label": steel_label,
             "bar_diameter": bar_dia,
             "bar_spacing": bar_spacing,
             "area_provided": area_provided,
-            "status": f"Provide {steel_label}{bar_dia} bars spaced at {bar_spacing}mm c/c Bottom.The area provided is {area_provided}mm\u00b2/m parallel to the {self.CombinedFootingAnalysis.foundation_width}m side",
+            "status": status,
         }
 
     def tranverse_shear_check_Xdir(self):
@@ -2792,19 +3028,19 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
         """
         design_shear_force = self.get_design_shear_force_Y()
         as_prov_top = self.__reinforcement_calculations_Y_dir()[1]
-        py = round((as_prov_top[3]) / (1000 * self.dx * 1000), 5)
+        py = round((as_prov_top[3]) / (1000 * self.dy * 1000), 5)
         vrd_c = shear_stress_check_1d(self.dy * 1000, py, self.fck)
         Vrd_c = (
             vrd_c
             * self.CombinedFootingAnalysis.foundation_length
             * 1000
-            * self.dx
+            * self.dy
             * 1000
         ) / 1000
         if Vrd_c > design_shear_force:
-            status = f"The design shear resistance of {round(Vrd_c,3)}kN exceeds the design shear force of {design_shear_force}kN - PASS!!!"
+            status = f"The design shear resistance of {round(Vrd_c, 3)}kN exceeds the design shear force of {design_shear_force}kN - PASS!!!"
         elif Vrd_c < design_shear_force:
-            status = f"The design shear resistance of {round(Vrd_c,3)}kN is less than design shear force of {design_shear_force}kN - FAIL!!!, INCREASE DEPTH"
+            status = f"The design shear resistance of {round(Vrd_c, 3)}kN is less than design shear force of {design_shear_force}kN - FAIL!!!, INCREASE DEPTH"
         return {"design_shear_resistance": Vrd_c, "status": status}
 
     def __punching_shear(self):
@@ -2817,54 +3053,185 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
             Punching shear resistance values in N/mm^2, ordered as maximum
             resistance, basic design resistance, and resistance at 1d.
         """
-        strength_reduction_factor = 0.6 * (1 - self.fck / 250)
         average_depth = np.average([self.dy, self.dx])
-        acc = 0.85
-        fcd = acc * self.fck / 1.5
-        vrd_max = 0.5 * strength_reduction_factor * fcd
         bottom_reinforcementx = self.__reinforcement_calculations_X_dir()[1]
         top_reinforcementy = self.__reinforcement_calculations_Y_dir()[1]
         px = round((bottom_reinforcementx[3]) / (1000 * self.dx * 1000), 5)
         py = round((top_reinforcementy[3]) / (1000 * self.dy * 1000), 5)
         p1 = min(math.sqrt(px * py), 0.02)
-        k = min((1 + math.sqrt(0.2 / average_depth)), 2)
-        vmin = 0.035 * (k**1.5) * (self.fck**0.5)
-        vrd_c = max((0.12 * k * ((100 * p1 * self.fck) ** (1 / 3))), vmin)
-        vrd_c_1d = (2 * average_depth / average_depth) * vrd_c
-        critical_punching = [vrd_max, vrd_c, vrd_c_1d]
+        critical_punching = punching_shear_resistance(self.fck, average_depth, p1)
         return [(round(x, 3)) for x in critical_punching]
 
-    def update_punching_shear_stress_factor(self, beta: float = 0):
+    def _column_outline(self, geometry):
         """
-        Updates the punching shear stress factor as per guidelines in clause 6.4.3(6) of
-        the eurocode 2
+        Returns the column faces in footing coordinates.
 
-        Parameter
-        ---------
-        beta : float, default 0
-            Optional override from the supported values 1.15, 1.4, or 1.5.
-            Other values reset the stored factor to 1. The calculated factor is
-            used when this method is not called.
+        Parameters
+        ----------
+        geometry : list
+            Column length, width, x position and y position in m.
+
+        Returns
+        -------
+        tuple of float
+            Column faces (x1, x2, y1, y2) in m.
+        """
+        length, width, x, y = geometry[:4]
+        return (x - length / 2, x + length / 2, y - width / 2, y + width / 2)
+
+    def _perimeter_moduli(self, geometry, a):
+        """
+        Calculates W1 of the control perimeter.
+
+        Parameters
+        ----------
+        geometry : list
+            Column length, width, x position and y position in m.
+        a : float
+            Distance from the column face in m.
+
+        Returns
+        -------
+        tuple of float
+            W1 in m^2 for eccentricity in x and in y.
+        """
+        base = self.CombinedFootingAnalysis
+        return punching_perimeter_moduli(
+            self._column_outline(geometry),
+            a,
+            base.foundation_length,
+            base.foundation_width,
+        )
+
+    def _soil_relief(self, geometry, a):
+        """
+        Calculates the net soil force within the control perimeter.
+
+        Parameters
+        ----------
+        geometry : list
+            Column length, width, x position and y position in m.
+        a : float
+            Distance from the column face in m.
 
         Returns
         -------
         float
-            value for punching stress factor
+            Net upward soil force in kN.
         """
-        beta_values = [1.5, 1.4, 1.15]
-        if beta in beta_values:
-            self.beta = beta
-            return beta
-        elif beta not in beta_values:
-            self.beta = 1
-            return beta
+        base = self.CombinedFootingAnalysis
+        fdn_loads = self.foundation_loads(
+            base.foundation_thickness * 1000,
+            base.soil_depth_abv_foundation * 1000,
+            base.soil_unit_weight,
+            base.concrete_unit_weight,
+            base.consider_self_weight,
+        )
+        return soil_pressure_relief(
+            self._column_outline(geometry),
+            a,
+            base.foundation_length,
+            base.foundation_width,
+            base.total_force_Z_dir_uls(),
+            base.eccentricity_X_direction_uls() / 1000,
+            base.eccentricity_Y_direction_uls() / 1000,
+            base.uls_strength_factor_permanent * sum(fdn_loads),
+        )
+
+    def _punching_critical(self, geometry, axial_loads, moments_x, moments_y):
+        """
+        Finds the governing control perimeter between 0.25d and 2d, clause 6.4.4(2).
+
+        Parameters
+        ----------
+        geometry : list
+            Column length, width, x position and y position in m.
+        axial_loads : list
+            Permanent, imposed and wind axial loads in kN.
+        moments_x : list
+            Permanent, imposed and wind moments in the x direction in kNm.
+        moments_y : list
+            Permanent, imposed and wind moments in the y direction in kNm.
+
+        Returns
+        -------
+        dict
+            Distance from the column face in m, design stress and resistance in N/mm2, and
+            status.
+        """
+        base = self.CombinedFootingAnalysis
+        average_depth = np.average([self.dy, self.dx])
+        factors = [
+            base.uls_strength_factor_permanent,
+            base.uls_strength_factor_imposed,
+            base.uls_strength_factor_imposed,
+        ]
+        vrd_max, vrd_c = self.__punching_shear()[:2]
+        results = []
+        for a in np.linspace(0.25, 2, 36) * average_depth:
+            perimeter = punching_perimeter(
+                self._column_outline(geometry),
+                a,
+                base.foundation_length,
+                base.foundation_width,
+            )
+            if perimeter <= 0:
+                continue
+            ved = punching_shear_stress(
+                np.dot(factors, axial_loads) - self._soil_relief(geometry, a),
+                perimeter,
+                average_depth,
+                a,
+                geometry[0],
+                geometry[1],
+                np.dot(factors, moments_x),
+                np.dot(factors, moments_y),
+                self.beta,
+                self._perimeter_moduli(geometry, a),
+            )[0]
+            vrd = min(vrd_c * 2 * average_depth / a, vrd_max)
+            results.append((ved / vrd, float(a), ved, float(vrd)))
+        utilisation, a, ved, vrd = max(results)
+        return {
+            "distance_from_column_face": round(a, 3),
+            "ved_design": ved,
+            "punching_shear_resistance": round(vrd, 3),
+            "status": "PASS!!!" if utilisation <= 1 else "FAIL!!!",
+        }
+
+    def update_punching_shear_stress_factor(self, beta: float = 0):
+        """
+        Updates the punching shear stress factor as per guidelines in clause 6.4.3(6) of the eurocode 2
+
+        Parameters
+        ----------
+        beta : float, default 0
+            Punching shear stress factor. 0 calculates it from the column moments (Exp. 6.51).
+            Any value of 1 or more is used as given, for example 1.15, 1.4 or 1.5 for internal,
+            edge and corner columns (Figure 6.21N).
+
+        Returns
+        -------
+        float
+            The value passed in.
+
+        Raises
+        ------
+        ValueError
+            If ``beta`` is not a number, or is neither 0 nor at least 1.
+        """
+        assert_number(beta, "beta")
+        if beta != 0 and beta < 1:
+            raise ValueError(f"beta should be 0 (automatic) or at least 1, not {beta}")
+        self.beta = beta
+        return beta
 
     def col_1_punching_shear_column_face(self):
         """
         Calculates the punching shear at the column face and checks its adequacy.
 
-        Return
-        ------
+        Returns
+        -------
         dict
             Dictionary containing calculated result values and a status message.
         """
@@ -2886,17 +3253,38 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
                 * self.CombinedFootingAnalysis.column_1_axial_loads[2]
             )
         )
-        punching_shear_stress = self.beta * (
+        average_depth = np.average([self.dy, self.dx])
+        base = self.CombinedFootingAnalysis
+        factors = [
+            base.uls_strength_factor_permanent,
+            base.uls_strength_factor_imposed,
+            base.uls_strength_factor_imposed,
+        ]
+        punching_shear_stress_value = punching_shear_stress(
             design_punching_shear_force
-            / (column_perimeter * np.average([self.dy, self.dx]) * 1000)
-        )
+            - self._soil_relief(self.CombinedFootingAnalysis.column_1_geometry, 0),
+            punching_face_perimeter(
+                self._column_outline(self.CombinedFootingAnalysis.column_1_geometry),
+                base.foundation_length,
+                base.foundation_width,
+                average_depth,
+            ),
+            average_depth,
+            0,
+            self.CombinedFootingAnalysis.column_1_geometry[0],
+            self.CombinedFootingAnalysis.column_1_geometry[1],
+            np.dot(factors, base.column_1_moments_xdir),
+            np.dot(factors, base.column_1_moments_ydir),
+            self.beta,
+            self._perimeter_moduli(self.CombinedFootingAnalysis.column_1_geometry, 0),
+        )[0]
         vrd_max = self.__punching_shear()[0]
-        if vrd_max > punching_shear_stress:
-            status = f"The maximum punching shear resistance of {round(vrd_max,3)}N/mm\u00b2 exceeds the design punching shear stress of {round(punching_shear_stress,3)}N/mm\u00b2 - PASS!!!"
-        elif vrd_max < punching_shear_stress:
-            status = f"The maximum punching shear resistance of {round(vrd_max,3)}N/mm\u00b2 is less than the design punching shear stress of {round(punching_shear_stress,3)}N/mm\u00b2 - FAIL!!!"
+        if vrd_max >= punching_shear_stress_value:
+            status = f"The maximum punching shear resistance of {round(vrd_max, 3)}N/mm\u00b2 exceeds the design punching shear stress of {round(punching_shear_stress_value, 3)}N/mm\u00b2 - PASS!!!"
+        elif vrd_max < punching_shear_stress_value:
+            status = f"The maximum punching shear resistance of {round(vrd_max, 3)}N/mm\u00b2 is less than the design punching shear stress of {round(punching_shear_stress_value, 3)}N/mm\u00b2 - FAIL!!!"
         return {
-            "design_punching_shear_stress": punching_shear_stress,
+            "design_punching_shear_stress": punching_shear_stress_value,
             "maximum_punching_shear_resistance": vrd_max,
             "status": status,
         }
@@ -2905,404 +3293,185 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
         """
         Calculates the punching shear at a distance 1d from the face of column 1 and checks its adequacy.
 
-        Return
-        ------
-        dict or None
-            Calculated punching resistance values and status, or ``None`` when
-            the check cannot be evaluated for the current geometry.
+        Returns
+        -------
+        dict
+            Calculated punching resistance values and status. Where the footing
+            edge cuts the perimeter, only the part inside the footing is used.
         """
         average_depth = np.average([self.dy, self.dx])
-        if (average_depth > self.CombinedFootingAnalysis.column_1_geometry[2]) or (
-            average_depth > self.CombinedFootingAnalysis.column_1_geometry[3]
-        ):
-            return None
-        elif (average_depth < self.CombinedFootingAnalysis.column_1_geometry[2]) or (
-            average_depth < self.CombinedFootingAnalysis.column_1_geometry[3]
-        ):
-            cx = (
-                self.CombinedFootingAnalysis.base_pressure_rate_of_change_X()[1]
-                - self.CombinedFootingAnalysis.base_pressure_rate_of_change_X()[0]
-            ) / self.CombinedFootingAnalysis.foundation_length
-            cy = (
-                self.CombinedFootingAnalysis.base_pressure_rate_of_change_Y()[0]
-                - self.CombinedFootingAnalysis.base_pressure_rate_of_change_Y()[1]
-            ) / self.CombinedFootingAnalysis.foundation_width
-            c1 = self.CombinedFootingAnalysis.column_1_geometry[0]
-            c2 = self.CombinedFootingAnalysis.column_1_geometry[1]
-            # average_depth = np.average([self.dy,self.dx])
-            soil_pressure_ult1 = self.CombinedFootingAnalysis.pad_base_pressures_uls()[
-                0
-            ]
-            eccxa = (
-                self.CombinedFootingAnalysis.column_1_geometry[2]
-                - self.CombinedFootingAnalysis.foundation_length / 2
+        c1 = self.CombinedFootingAnalysis.column_1_geometry[0]
+        c2 = self.CombinedFootingAnalysis.column_1_geometry[1]
+        # average_depth = np.average([self.dy,self.dx])
+        perimeter_length = punching_perimeter(
+            self._column_outline(self.CombinedFootingAnalysis.column_1_geometry),
+            average_depth,
+            self.CombinedFootingAnalysis.foundation_length,
+            self.CombinedFootingAnalysis.foundation_width,
+        )
+        column_axial_load = (
+            (
+                self.CombinedFootingAnalysis.uls_strength_factor_permanent
+                * self.CombinedFootingAnalysis.column_1_axial_loads[0]
             )
-            eccya = (
-                self.CombinedFootingAnalysis.column_1_geometry[3]
-                - self.CombinedFootingAnalysis.foundation_width / 2
+            + (
+                self.CombinedFootingAnalysis.uls_strength_factor_imposed
+                * self.CombinedFootingAnalysis.column_1_axial_loads[1]
             )
-            ult_pressure_punching_shear = (
-                soil_pressure_ult1
-                + (
-                    (
-                        self.CombinedFootingAnalysis.foundation_length / 2
-                        + eccxa
-                        - self.CombinedFootingAnalysis.column_1_geometry[0] / 2
-                        - average_depth
-                    )
-                    + 0.5
-                    * (
-                        self.CombinedFootingAnalysis.column_1_geometry[0]
-                        + 2 * average_depth
-                    )
-                )
-                * cx
-                / self.CombinedFootingAnalysis.foundation_width
-                - (
-                    (
-                        self.CombinedFootingAnalysis.foundation_width / 2
-                        + eccya
-                        - self.CombinedFootingAnalysis.column_1_geometry[1] / 2
-                        - average_depth
-                    )
-                    + 0.5
-                    * (
-                        self.CombinedFootingAnalysis.column_1_geometry[1]
-                        + 2 * average_depth
-                    )
-                )
-                * cy
-                / self.CombinedFootingAnalysis.foundation_length
+            + (
+                self.CombinedFootingAnalysis.uls_strength_factor_imposed
+                * self.CombinedFootingAnalysis.column_1_axial_loads[2]
             )
-            area = (
-                (c1 * c2)
-                + (2 * (c1 + c2) * average_depth)
-                + (math.pi * average_depth**2)
+        )
+        design_punching_shear_force = column_axial_load - self._soil_relief(
+            self.CombinedFootingAnalysis.column_1_geometry, average_depth
+        )
+        column_ult_moment_Xdir = (
+            (
+                self.CombinedFootingAnalysis.uls_strength_factor_permanent
+                * self.CombinedFootingAnalysis.column_1_moments_xdir[0]
             )
-            perimeter_length = 2 * (c1 + c2) + 2 * (math.pi * average_depth)
-            fdn_loads = self.foundation_loads(
-                self.CombinedFootingAnalysis.foundation_thickness * 1000,
-                self.CombinedFootingAnalysis.soil_depth_abv_foundation * 1000,
-                self.CombinedFootingAnalysis.soil_unit_weight,
-                self.CombinedFootingAnalysis.concrete_unit_weight,
+            + (
+                self.CombinedFootingAnalysis.uls_strength_factor_imposed
+                * self.CombinedFootingAnalysis.column_1_moments_xdir[1]
             )
-            fdn_loads_ult = (
-                1.35
-                * sum(fdn_loads)
-                * self.CombinedFootingAnalysis.area_of_foundation()
+            + (
+                self.CombinedFootingAnalysis.uls_strength_factor_imposed
+                * self.CombinedFootingAnalysis.column_1_moments_xdir[2]
             )
-            column_axial_load = (
-                (
-                    self.CombinedFootingAnalysis.uls_strength_factor_permanent
-                    * self.CombinedFootingAnalysis.column_1_axial_loads[0]
-                )
-                + (
-                    self.CombinedFootingAnalysis.uls_strength_factor_imposed
-                    * self.CombinedFootingAnalysis.column_1_axial_loads[1]
-                )
-                + (
-                    self.CombinedFootingAnalysis.uls_strength_factor_imposed
-                    * self.CombinedFootingAnalysis.column_1_axial_loads[2]
-                )
+        )
+        column_ult_moment_Ydir = (
+            (
+                self.CombinedFootingAnalysis.uls_strength_factor_permanent
+                * self.CombinedFootingAnalysis.column_1_moments_ydir[0]
             )
-            design_punching_shear_force = (
-                column_axial_load
-                + (
-                    (fdn_loads_ult / self.CombinedFootingAnalysis.area_of_foundation())
-                    - ult_pressure_punching_shear
-                )
-                * area
+            + (
+                self.CombinedFootingAnalysis.uls_strength_factor_imposed
+                * self.CombinedFootingAnalysis.column_1_moments_ydir[1]
             )
-            column_ult_moment_Xdir = (
-                (
-                    self.CombinedFootingAnalysis.uls_strength_factor_permanent
-                    * self.CombinedFootingAnalysis.column_1_moments_xdir[0]
-                )
-                + (
-                    self.CombinedFootingAnalysis.uls_strength_factor_imposed
-                    * self.CombinedFootingAnalysis.column_1_moments_xdir[1]
-                )
-                + (
-                    self.CombinedFootingAnalysis.uls_strength_factor_imposed
-                    * self.CombinedFootingAnalysis.column_1_moments_xdir[2]
-                )
+            + (
+                self.CombinedFootingAnalysis.uls_strength_factor_imposed
+                * self.CombinedFootingAnalysis.column_1_moments_ydir[2]
             )
-            column_ult_moment_Ydir = (
-                (
-                    self.CombinedFootingAnalysis.uls_strength_factor_permanent
-                    * self.CombinedFootingAnalysis.column_1_moments_ydir[0]
-                )
-                + (
-                    self.CombinedFootingAnalysis.uls_strength_factor_imposed
-                    * self.CombinedFootingAnalysis.column_1_moments_ydir[1]
-                )
-                + (
-                    self.CombinedFootingAnalysis.uls_strength_factor_imposed
-                    * self.CombinedFootingAnalysis.column_1_moments_ydir[2]
-                )
-            )
-            design_punching_shear_force_eff = design_punching_shear_force * (
-                1
-                + 1
-                * abs(column_ult_moment_Xdir)
-                / design_punching_shear_force
-                * self.CombinedFootingAnalysis.column_1_geometry[1]
-                + 1
-                * abs(column_ult_moment_Ydir)
-                / design_punching_shear_force
-                * self.CombinedFootingAnalysis.column_1_geometry[0]
-            )
-            ved = (design_punching_shear_force_eff * 1000) / (
-                perimeter_length * average_depth * 1000000
-            )
-            if (
-                self.CombinedFootingAnalysis.eccentricity_X_direction_uls() == 0
-                and self.CombinedFootingAnalysis.eccentricity_Y_direction_uls() == 0
-            ):
-                ved_design = ved
-            elif (
-                self.CombinedFootingAnalysis.eccentricity_X_direction_uls() != 0
-                or self.CombinedFootingAnalysis.eccentricity_Y_direction_uls() != 0
-            ):
-                column_ratio = c1 / c2
-                if column_ratio <= 0.5:
-                    column_ratio = 0.5
-                elif column_ratio >= 3:
-                    column_ratio = 3
-                k = column_punching_coefficient_k(column_ratio)
-                W = (
-                    c1 * c2
-                    + (2 * c2 * average_depth)
-                    + (0.5 * c1**2)
-                    + (4 * average_depth**2)
-                    + (math.pi * c1 * average_depth)
-                )
-                foundation_moments = abs(
-                    column_ult_moment_Xdir + column_ult_moment_Ydir
-                )
-                if self.beta == 1:
-                    beta = 1 + (
-                        k
-                        * (foundation_moments / design_punching_shear_force_eff)
-                        * (perimeter_length / W)
-                    )
-                elif self.beta != 1:
-                    beta = self.beta
-                ved_design = ved * beta
-            if self.__punching_shear()[2] > ved_design:
-                status = f"The maximum punching shear resistance of {round(self.__punching_shear()[2],3)}N/mm\u00b2 exceeds the design punching shear stress of {round(ved_design,3)}N/mm\u00b2 - PASS!!!"
-            elif self.__punching_shear()[2] < ved_design:
-                status = f"The maximum punching shear resistance of {round(self.__punching_shear()[2],3)}N/mm\u00b2 is less than the design punching shear stress of {round(ved_design,3)}N/mm\u00b2 - FAIL!!!"
-            return {
-                "punching_shear_stress": round(self.__punching_shear()[2], 3),
-                "ved_design": ved_design,
-                "status": status,
-            }
+        )
+        ved_design = punching_shear_stress(
+            design_punching_shear_force,
+            perimeter_length,
+            average_depth,
+            average_depth,
+            c1,
+            c2,
+            column_ult_moment_Xdir,
+            column_ult_moment_Ydir,
+            self.beta,
+            self._perimeter_moduli(
+                self.CombinedFootingAnalysis.column_1_geometry, average_depth
+            ),
+        )[0]
+        if self.__punching_shear()[2] > ved_design:
+            status = f"The maximum punching shear resistance of {round(self.__punching_shear()[2], 3)}N/mm\u00b2 exceeds the design punching shear stress of {round(ved_design, 3)}N/mm\u00b2 - PASS!!!"
+        elif self.__punching_shear()[2] < ved_design:
+            status = f"The maximum punching shear resistance of {round(self.__punching_shear()[2], 3)}N/mm\u00b2 is less than the design punching shear stress of {round(ved_design, 3)}N/mm\u00b2 - FAIL!!!"
+        return {
+            "punching_shear_stress": round(self.__punching_shear()[2], 3),
+            "ved_design": ved_design,
+            "status": status,
+        }
 
     def col_1_punching_shear_check_2d(self):
         """
         Calculates the punching shear at a distance 2d from the face of column 1 and checks its adequacy.
 
-        Return
-        ------
-        dict or None
-            Calculated punching resistance values and status, or ``None`` when
-            the check cannot be evaluated for the current geometry.
+        Returns
+        -------
+        dict
+            Calculated punching resistance values and status. Where the footing
+            edge cuts the perimeter, only the part inside the footing is used.
         """
         average_depth = 2 * np.average([self.dy, self.dx])
-        if (average_depth > self.CombinedFootingAnalysis.column_1_geometry[2]) or (
-            average_depth > self.CombinedFootingAnalysis.column_1_geometry[3]
-        ):
-            return None
-        elif (average_depth < self.CombinedFootingAnalysis.column_1_geometry[2]) or (
-            average_depth < self.CombinedFootingAnalysis.column_1_geometry[3]
-        ):
-            cx = (
-                self.CombinedFootingAnalysis.base_pressure_rate_of_change_X()[1]
-                - self.CombinedFootingAnalysis.base_pressure_rate_of_change_X()[0]
-            ) / self.CombinedFootingAnalysis.foundation_length
-            cy = (
-                self.CombinedFootingAnalysis.base_pressure_rate_of_change_Y()[0]
-                - self.CombinedFootingAnalysis.base_pressure_rate_of_change_Y()[1]
-            ) / self.CombinedFootingAnalysis.foundation_width
-            c1 = self.CombinedFootingAnalysis.column_1_geometry[0]
-            c2 = self.CombinedFootingAnalysis.column_1_geometry[1]
-            soil_pressure_ult1 = self.CombinedFootingAnalysis.pad_base_pressures_uls()[
-                0
-            ]
-            eccxa = (
-                self.CombinedFootingAnalysis.column_1_geometry[2]
-                - self.CombinedFootingAnalysis.foundation_length / 2
+        c1 = self.CombinedFootingAnalysis.column_1_geometry[0]
+        c2 = self.CombinedFootingAnalysis.column_1_geometry[1]
+        perimeter_length = punching_perimeter(
+            self._column_outline(self.CombinedFootingAnalysis.column_1_geometry),
+            average_depth,
+            self.CombinedFootingAnalysis.foundation_length,
+            self.CombinedFootingAnalysis.foundation_width,
+        )
+        column_axial_load = (
+            (
+                self.CombinedFootingAnalysis.uls_strength_factor_permanent
+                * self.CombinedFootingAnalysis.column_1_axial_loads[0]
             )
-            eccya = (
-                self.CombinedFootingAnalysis.column_1_geometry[3]
-                - self.CombinedFootingAnalysis.foundation_width / 2
+            + (
+                self.CombinedFootingAnalysis.uls_strength_factor_imposed
+                * self.CombinedFootingAnalysis.column_1_axial_loads[1]
             )
-            ult_pressure_punching_shear = (
-                soil_pressure_ult1
-                + (
-                    (
-                        self.CombinedFootingAnalysis.foundation_length / 2
-                        + eccxa
-                        - self.CombinedFootingAnalysis.column_1_geometry[0] / 2
-                        - average_depth
-                    )
-                    + 0.5
-                    * (
-                        self.CombinedFootingAnalysis.column_1_geometry[0]
-                        + 2 * average_depth
-                    )
-                )
-                * cx
-                / self.CombinedFootingAnalysis.foundation_width
-                - (
-                    (
-                        self.CombinedFootingAnalysis.foundation_width / 2
-                        + eccya
-                        - self.CombinedFootingAnalysis.column_1_geometry[1] / 2
-                        - average_depth
-                    )
-                    + 0.5
-                    * (
-                        self.CombinedFootingAnalysis.column_1_geometry[1]
-                        + 2 * average_depth
-                    )
-                )
-                * cy
-                / self.CombinedFootingAnalysis.foundation_length
+            + (
+                self.CombinedFootingAnalysis.uls_strength_factor_imposed
+                * self.CombinedFootingAnalysis.column_1_axial_loads[2]
             )
-            area = (
-                (c1 * c2)
-                + (2 * (c1 + c2) * average_depth)
-                + (math.pi * average_depth**2)
+        )
+        design_punching_shear_force = column_axial_load - self._soil_relief(
+            self.CombinedFootingAnalysis.column_1_geometry, average_depth
+        )
+        column_ult_moment_Xdir = (
+            (
+                self.CombinedFootingAnalysis.uls_strength_factor_permanent
+                * self.CombinedFootingAnalysis.column_1_moments_xdir[0]
             )
-            perimeter_length = 2 * (c1 + c2) + 2 * (math.pi * average_depth)
-            fdn_loads = self.foundation_loads(
-                self.CombinedFootingAnalysis.foundation_thickness * 1000,
-                self.CombinedFootingAnalysis.soil_depth_abv_foundation * 1000,
-                self.CombinedFootingAnalysis.soil_unit_weight,
-                self.CombinedFootingAnalysis.concrete_unit_weight,
+            + (
+                self.CombinedFootingAnalysis.uls_strength_factor_imposed
+                * self.CombinedFootingAnalysis.column_1_moments_xdir[1]
             )
-            fdn_loads_ult = (
-                1.35
-                * sum(fdn_loads)
-                * self.CombinedFootingAnalysis.area_of_foundation()
+            + (
+                self.CombinedFootingAnalysis.uls_strength_factor_imposed
+                * self.CombinedFootingAnalysis.column_1_moments_xdir[2]
             )
-            column_axial_load = (
-                (
-                    self.CombinedFootingAnalysis.uls_strength_factor_permanent
-                    * self.CombinedFootingAnalysis.column_1_axial_loads[0]
-                )
-                + (
-                    self.CombinedFootingAnalysis.uls_strength_factor_imposed
-                    * self.CombinedFootingAnalysis.column_1_axial_loads[1]
-                )
-                + (
-                    self.CombinedFootingAnalysis.uls_strength_factor_imposed
-                    * self.CombinedFootingAnalysis.column_1_axial_loads[2]
-                )
+        )
+        column_ult_moment_Ydir = (
+            (
+                self.CombinedFootingAnalysis.uls_strength_factor_permanent
+                * self.CombinedFootingAnalysis.column_1_moments_ydir[0]
             )
-            design_punching_shear_force = (
-                column_axial_load
-                + (
-                    (fdn_loads_ult / self.CombinedFootingAnalysis.area_of_foundation())
-                    - ult_pressure_punching_shear
-                )
-                * area
+            + (
+                self.CombinedFootingAnalysis.uls_strength_factor_imposed
+                * self.CombinedFootingAnalysis.column_1_moments_ydir[1]
             )
-            column_ult_moment_Xdir = (
-                (
-                    self.CombinedFootingAnalysis.uls_strength_factor_permanent
-                    * self.CombinedFootingAnalysis.column_1_moments_xdir[0]
-                )
-                + (
-                    self.CombinedFootingAnalysis.uls_strength_factor_imposed
-                    * self.CombinedFootingAnalysis.column_1_moments_xdir[1]
-                )
-                + (
-                    self.CombinedFootingAnalysis.uls_strength_factor_imposed
-                    * self.CombinedFootingAnalysis.column_1_moments_xdir[2]
-                )
+            + (
+                self.CombinedFootingAnalysis.uls_strength_factor_imposed
+                * self.CombinedFootingAnalysis.column_1_moments_ydir[2]
             )
-            column_ult_moment_Ydir = (
-                (
-                    self.CombinedFootingAnalysis.uls_strength_factor_permanent
-                    * self.CombinedFootingAnalysis.column_1_moments_ydir[0]
-                )
-                + (
-                    self.CombinedFootingAnalysis.uls_strength_factor_imposed
-                    * self.CombinedFootingAnalysis.column_1_moments_ydir[1]
-                )
-                + (
-                    self.CombinedFootingAnalysis.uls_strength_factor_imposed
-                    * self.CombinedFootingAnalysis.column_1_moments_ydir[2]
-                )
-            )
-            design_punching_shear_force_eff = design_punching_shear_force * (
-                1
-                + 1
-                * abs(column_ult_moment_Xdir)
-                / design_punching_shear_force
-                * self.CombinedFootingAnalysis.column_1_geometry[1]
-                + 1
-                * abs(column_ult_moment_Ydir)
-                / design_punching_shear_force
-                * self.CombinedFootingAnalysis.column_1_geometry[0]
-            )
-            # average_depth is 2d here, the stress acts on the depth d
-            ved = (design_punching_shear_force_eff * 1000) / (
-                perimeter_length * np.average([self.dy, self.dx]) * 1000000
-            )
-            if (
-                self.CombinedFootingAnalysis.eccentricity_X_direction_uls() == 0
-                and self.CombinedFootingAnalysis.eccentricity_Y_direction_uls() == 0
-            ):
-                ved_design = ved
-            elif (
-                self.CombinedFootingAnalysis.eccentricity_X_direction_uls() != 0
-                or self.CombinedFootingAnalysis.eccentricity_Y_direction_uls() != 0
-            ):
-                column_ratio = c1 / c2
-                if column_ratio <= 0.5:
-                    column_ratio = 0.5
-                elif column_ratio >= 3:
-                    column_ratio = 3
-                k = column_punching_coefficient_k(column_ratio)
-                W = (
-                    c1 * c2
-                    + (2 * c2 * average_depth)
-                    + (0.5 * c1**2)
-                    + (4 * average_depth**2)
-                    + (math.pi * c1 * average_depth)
-                )
-                foundation_moments = abs(
-                    column_ult_moment_Xdir + column_ult_moment_Ydir
-                )
-                if self.beta == 1:
-                    beta = 1 + (
-                        k
-                        * (foundation_moments / design_punching_shear_force_eff)
-                        * (perimeter_length / W)
-                    )
-                elif self.beta != 1:
-                    beta = self.beta
-                ved_design = ved * beta
-            if self.__punching_shear()[1] > ved_design:
-                status = f"The maximum punching shear resistance of {round(self.__punching_shear()[1],3)}N/mm\u00b2 exceeds the design punching shear stress of {round(ved_design,3)}N/mm\u00b2 - PASS!!!"
-            elif self.__punching_shear()[1] < ved_design:
-                status = f"The maximum punching shear resistance of {round(self.__punching_shear()[1],3)}N/mm\u00b2 is less than the design punching shear stress of {round(ved_design,3)}N/mm\u00b2 - FAIL!!!"
-            return {
-                "design_punching_shear_stress": ved_design,
-                "shear_resistance_max": self.__punching_shear()[1],
-                "status": status,
-            }
+        )
+        ved_design = punching_shear_stress(
+            design_punching_shear_force,
+            perimeter_length,
+            np.average([self.dy, self.dx]),
+            average_depth,
+            c1,
+            c2,
+            column_ult_moment_Xdir,
+            column_ult_moment_Ydir,
+            self.beta,
+            self._perimeter_moduli(
+                self.CombinedFootingAnalysis.column_1_geometry, average_depth
+            ),
+        )[0]
+        if self.__punching_shear()[1] > ved_design:
+            status = f"The maximum punching shear resistance of {round(self.__punching_shear()[1], 3)}N/mm\u00b2 exceeds the design punching shear stress of {round(ved_design, 3)}N/mm\u00b2 - PASS!!!"
+        elif self.__punching_shear()[1] < ved_design:
+            status = f"The maximum punching shear resistance of {round(self.__punching_shear()[1], 3)}N/mm\u00b2 is less than the design punching shear stress of {round(ved_design, 3)}N/mm\u00b2 - FAIL!!!"
+        return {
+            "design_punching_shear_stress": ved_design,
+            "shear_resistance_max": self.__punching_shear()[1],
+            "status": status,
+        }
 
     def col_2_punching_shear_column_face(self):
         """
         Calculates the punching shear at the face of column 2 and checks its adequacy.
 
-        Return
-        ------
+        Returns
+        -------
         dict
             Dictionary containing calculated result values and a status message.
         """
@@ -3324,17 +3493,38 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
                 * self.CombinedFootingAnalysis.column_2_axial_loads[2]
             )
         )
-        punching_shear_stress = self.beta * (
+        average_depth = np.average([self.dy, self.dx])
+        base = self.CombinedFootingAnalysis
+        factors = [
+            base.uls_strength_factor_permanent,
+            base.uls_strength_factor_imposed,
+            base.uls_strength_factor_imposed,
+        ]
+        punching_shear_stress_value = punching_shear_stress(
             design_punching_shear_force
-            / (column_perimeter * np.average([self.dy, self.dx]) * 1000)
-        )
+            - self._soil_relief(self.CombinedFootingAnalysis.column_2_geometry, 0),
+            punching_face_perimeter(
+                self._column_outline(self.CombinedFootingAnalysis.column_2_geometry),
+                base.foundation_length,
+                base.foundation_width,
+                average_depth,
+            ),
+            average_depth,
+            0,
+            self.CombinedFootingAnalysis.column_2_geometry[0],
+            self.CombinedFootingAnalysis.column_2_geometry[1],
+            np.dot(factors, base.column_2_moments_xdir),
+            np.dot(factors, base.column_2_moments_ydir),
+            self.beta,
+            self._perimeter_moduli(self.CombinedFootingAnalysis.column_2_geometry, 0),
+        )[0]
         vrd_max = self.__punching_shear()[0]
-        if vrd_max > punching_shear_stress:
-            status = f"The maximum punching shear resistance of {round(vrd_max,3)}N/mm\u00b2 exceeds the design punching shear stress of {round(punching_shear_stress,3)}N/mm\u00b2 - PASS!!!"
-        elif vrd_max < punching_shear_stress:
-            status = f"The maximum punching shear resistance of {round(vrd_max,3)}N/mm\u00b2 is less than the design punching shear stress of {round(punching_shear_stress,3)}N/mm\u00b2 - FAIL!!!"
+        if vrd_max >= punching_shear_stress_value:
+            status = f"The maximum punching shear resistance of {round(vrd_max, 3)}N/mm\u00b2 exceeds the design punching shear stress of {round(punching_shear_stress_value, 3)}N/mm\u00b2 - PASS!!!"
+        elif vrd_max < punching_shear_stress_value:
+            status = f"The maximum punching shear resistance of {round(vrd_max, 3)}N/mm\u00b2 is less than the design punching shear stress of {round(punching_shear_stress_value, 3)}N/mm\u00b2 - FAIL!!!"
         return {
-            "design_punching_shear_stress": punching_shear_stress,
+            "design_punching_shear_stress": punching_shear_stress_value,
             "maximum_punching_shear_resistance": vrd_max,
             "status": status,
         }
@@ -3343,396 +3533,213 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
         """
         Calculates the punching shear at a distance 1d from the face of column 2 and checks its adequacy.
 
-        Return
-        ------
-        dict or None
-            Calculated punching resistance values and status, or ``None`` when
-            the check cannot be evaluated for the current geometry.
+        Returns
+        -------
+        dict
+            Calculated punching resistance values and status. Where the footing
+            edge cuts the perimeter, only the part inside the footing is used.
         """
         average_depth = np.average([self.dy, self.dx])
-        if (average_depth > self.CombinedFootingAnalysis.column_2_geometry[2]) or (
-            average_depth > self.CombinedFootingAnalysis.column_2_geometry[3]
-        ):
-            return None
-        elif (average_depth < self.CombinedFootingAnalysis.column_2_geometry[2]) or (
-            average_depth < self.CombinedFootingAnalysis.column_2_geometry[3]
-        ):
-            cx = (
-                self.CombinedFootingAnalysis.base_pressure_rate_of_change_X()[1]
-                - self.CombinedFootingAnalysis.base_pressure_rate_of_change_X()[0]
-            ) / self.CombinedFootingAnalysis.foundation_length
-            cy = (
-                self.CombinedFootingAnalysis.base_pressure_rate_of_change_Y()[0]
-                - self.CombinedFootingAnalysis.base_pressure_rate_of_change_Y()[1]
-            ) / self.CombinedFootingAnalysis.foundation_width
-            c1 = self.CombinedFootingAnalysis.column_2_geometry[0]
-            c2 = self.CombinedFootingAnalysis.column_2_geometry[1]
-            soil_pressure_ult1 = self.CombinedFootingAnalysis.pad_base_pressures_uls()[
-                0
-            ]
-            eccxa = (
-                self.CombinedFootingAnalysis.column_2_geometry[2]
-                - self.CombinedFootingAnalysis.foundation_length / 2
+        c1 = self.CombinedFootingAnalysis.column_2_geometry[0]
+        c2 = self.CombinedFootingAnalysis.column_2_geometry[1]
+        perimeter_length = punching_perimeter(
+            self._column_outline(self.CombinedFootingAnalysis.column_2_geometry),
+            average_depth,
+            self.CombinedFootingAnalysis.foundation_length,
+            self.CombinedFootingAnalysis.foundation_width,
+        )
+        column_axial_load = (
+            (
+                self.CombinedFootingAnalysis.uls_strength_factor_permanent
+                * self.CombinedFootingAnalysis.column_2_axial_loads[0]
             )
-            eccya = (
-                self.CombinedFootingAnalysis.column_2_geometry[3]
-                - self.CombinedFootingAnalysis.foundation_width / 2
+            + (
+                self.CombinedFootingAnalysis.uls_strength_factor_imposed
+                * self.CombinedFootingAnalysis.column_2_axial_loads[1]
             )
-            ult_pressure_punching_shear = (
-                soil_pressure_ult1
-                + (
-                    (
-                        self.CombinedFootingAnalysis.foundation_length / 2
-                        + eccxa
-                        - self.CombinedFootingAnalysis.column_2_geometry[0] / 2
-                        - average_depth
-                    )
-                    + 0.5
-                    * (
-                        self.CombinedFootingAnalysis.column_2_geometry[0]
-                        + 2 * average_depth
-                    )
-                )
-                * cx
-                / self.CombinedFootingAnalysis.foundation_width
-                - (
-                    (
-                        self.CombinedFootingAnalysis.foundation_width / 2
-                        + eccya
-                        - self.CombinedFootingAnalysis.column_2_geometry[1] / 2
-                        - average_depth
-                    )
-                    + 0.5
-                    * (
-                        self.CombinedFootingAnalysis.column_2_geometry[1]
-                        + 2 * average_depth
-                    )
-                )
-                * cy
-                / self.CombinedFootingAnalysis.foundation_length
+            + (
+                self.CombinedFootingAnalysis.uls_strength_factor_imposed
+                * self.CombinedFootingAnalysis.column_2_axial_loads[2]
             )
-            area = (
-                (c1 * c2)
-                + (2 * (c1 + c2) * average_depth)
-                + (math.pi * average_depth**2)
+        )
+        design_punching_shear_force = column_axial_load - self._soil_relief(
+            self.CombinedFootingAnalysis.column_2_geometry, average_depth
+        )
+        column_ult_moment_Xdir = (
+            (
+                self.CombinedFootingAnalysis.uls_strength_factor_permanent
+                * self.CombinedFootingAnalysis.column_2_moments_xdir[0]
             )
-            perimeter_length = 2 * (c1 + c2) + 2 * (math.pi * average_depth)
-            fdn_loads = self.foundation_loads(
-                self.CombinedFootingAnalysis.foundation_thickness * 1000,
-                self.CombinedFootingAnalysis.soil_depth_abv_foundation * 1000,
-                self.CombinedFootingAnalysis.soil_unit_weight,
-                self.CombinedFootingAnalysis.concrete_unit_weight,
+            + (
+                self.CombinedFootingAnalysis.uls_strength_factor_imposed
+                * self.CombinedFootingAnalysis.column_2_moments_xdir[1]
             )
-            fdn_loads_ult = (
-                1.35
-                * sum(fdn_loads)
-                * self.CombinedFootingAnalysis.area_of_foundation()
+            + (
+                self.CombinedFootingAnalysis.uls_strength_factor_imposed
+                * self.CombinedFootingAnalysis.column_2_moments_xdir[2]
             )
-            column_axial_load = (
-                (
-                    self.CombinedFootingAnalysis.uls_strength_factor_permanent
-                    * self.CombinedFootingAnalysis.column_2_axial_loads[0]
-                )
-                + (
-                    self.CombinedFootingAnalysis.uls_strength_factor_imposed
-                    * self.CombinedFootingAnalysis.column_2_axial_loads[1]
-                )
-                + (
-                    self.CombinedFootingAnalysis.uls_strength_factor_imposed
-                    * self.CombinedFootingAnalysis.column_2_axial_loads[2]
-                )
+        )
+        column_ult_moment_Ydir = (
+            (
+                self.CombinedFootingAnalysis.uls_strength_factor_permanent
+                * self.CombinedFootingAnalysis.column_2_moments_ydir[0]
             )
-            design_punching_shear_force = (
-                column_axial_load
-                + (
-                    (fdn_loads_ult / self.CombinedFootingAnalysis.area_of_foundation())
-                    - ult_pressure_punching_shear
-                )
-                * area
+            + (
+                self.CombinedFootingAnalysis.uls_strength_factor_imposed
+                * self.CombinedFootingAnalysis.column_2_moments_ydir[1]
             )
-            column_ult_moment_Xdir = (
-                (
-                    self.CombinedFootingAnalysis.uls_strength_factor_permanent
-                    * self.CombinedFootingAnalysis.column_2_moments_xdir[0]
-                )
-                + (
-                    self.CombinedFootingAnalysis.uls_strength_factor_imposed
-                    * self.CombinedFootingAnalysis.column_2_moments_xdir[1]
-                )
-                + (
-                    self.CombinedFootingAnalysis.uls_strength_factor_imposed
-                    * self.CombinedFootingAnalysis.column_2_moments_xdir[2]
-                )
+            + (
+                self.CombinedFootingAnalysis.uls_strength_factor_imposed
+                * self.CombinedFootingAnalysis.column_2_moments_ydir[2]
             )
-            column_ult_moment_Ydir = (
-                (
-                    self.CombinedFootingAnalysis.uls_strength_factor_permanent
-                    * self.CombinedFootingAnalysis.column_2_moments_ydir[0]
-                )
-                + (
-                    self.CombinedFootingAnalysis.uls_strength_factor_imposed
-                    * self.CombinedFootingAnalysis.column_2_moments_ydir[1]
-                )
-                + (
-                    self.CombinedFootingAnalysis.uls_strength_factor_imposed
-                    * self.CombinedFootingAnalysis.column_2_moments_ydir[2]
-                )
-            )
-            design_punching_shear_force_eff = design_punching_shear_force * (
-                1
-                + 1
-                * abs(column_ult_moment_Xdir)
-                / design_punching_shear_force
-                * self.CombinedFootingAnalysis.column_2_geometry[1]
-                + 1
-                * abs(column_ult_moment_Ydir)
-                / design_punching_shear_force
-                * self.CombinedFootingAnalysis.column_2_geometry[0]
-            )
-            ved = (design_punching_shear_force_eff * 1000) / (
-                perimeter_length * average_depth * 1000000
-            )
-            if (
-                self.CombinedFootingAnalysis.eccentricity_X_direction_uls() == 0
-                and self.CombinedFootingAnalysis.eccentricity_Y_direction_uls() == 0
-            ):
-                ved_design = ved
-            elif (
-                self.CombinedFootingAnalysis.eccentricity_X_direction_uls() != 0
-                or self.CombinedFootingAnalysis.eccentricity_Y_direction_uls() != 0
-            ):
-                column_ratio = c1 / c2
-                if column_ratio <= 0.5:
-                    column_ratio = 0.5
-                elif column_ratio >= 3:
-                    column_ratio = 3
-                k = column_punching_coefficient_k(column_ratio)
-                W = (
-                    c1 * c2
-                    + (2 * c2 * average_depth)
-                    + (0.5 * c1**2)
-                    + (4 * average_depth**2)
-                    + (math.pi * c1 * average_depth)
-                )
-                foundation_moments = abs(
-                    column_ult_moment_Xdir + column_ult_moment_Ydir
-                )
-                if self.beta == 1:
-                    beta = 1 + (
-                        k
-                        * (foundation_moments / design_punching_shear_force_eff)
-                        * (perimeter_length / W)
-                    )
-                elif self.beta != 1:
-                    beta = self.beta
-                ved_design = ved * beta
-            if self.__punching_shear()[2] > ved_design:
-                status = f"The maximum punching shear resistance of {round(self.__punching_shear()[2],3)}N/mm\u00b2 exceeds the design punching shear stress of {round(ved_design,3)}N/mm\u00b2 - PASS!!!"
-            elif self.__punching_shear()[2] < ved_design:
-                status = f"The maximum punching shear resistance of {round(self.__punching_shear()[2],3)}N/mm\u00b2 is less than the design punching shear stress of {round(ved_design,3)}N/mm\u00b2 - FAIL!!!"
-            return {
-                "punching_shear_stress": round(self.__punching_shear()[2], 3),
-                "ved_design": ved_design,
-                "status": status,
-            }
+        )
+        ved_design = punching_shear_stress(
+            design_punching_shear_force,
+            perimeter_length,
+            average_depth,
+            average_depth,
+            c1,
+            c2,
+            column_ult_moment_Xdir,
+            column_ult_moment_Ydir,
+            self.beta,
+            self._perimeter_moduli(
+                self.CombinedFootingAnalysis.column_2_geometry, average_depth
+            ),
+        )[0]
+        if self.__punching_shear()[2] > ved_design:
+            status = f"The maximum punching shear resistance of {round(self.__punching_shear()[2], 3)}N/mm\u00b2 exceeds the design punching shear stress of {round(ved_design, 3)}N/mm\u00b2 - PASS!!!"
+        elif self.__punching_shear()[2] < ved_design:
+            status = f"The maximum punching shear resistance of {round(self.__punching_shear()[2], 3)}N/mm\u00b2 is less than the design punching shear stress of {round(ved_design, 3)}N/mm\u00b2 - FAIL!!!"
+        return {
+            "punching_shear_stress": round(self.__punching_shear()[2], 3),
+            "ved_design": ved_design,
+            "status": status,
+        }
 
     def col_2_punching_shear_check_2d(self):
         """
         Calculates the punching shear at a distance 2d from the face of column 2 and checks its adequacy.
 
-        Return
-        ------
-        dict or None
-            Calculated punching resistance values and status, or ``None`` when
-            the check cannot be evaluated for the current geometry.
+        Returns
+        -------
+        dict
+            Calculated punching resistance values and status. Where the footing
+            edge cuts the perimeter, only the part inside the footing is used.
         """
         average_depth = 2 * np.average([self.dy, self.dx])
-        if (average_depth > self.CombinedFootingAnalysis.column_2_geometry[2]) or (
-            average_depth > self.CombinedFootingAnalysis.column_2_geometry[3]
-        ):
-            return None
-        elif (average_depth < self.CombinedFootingAnalysis.column_2_geometry[2]) or (
-            average_depth < self.CombinedFootingAnalysis.column_2_geometry[3]
-        ):
-            cx = (
-                self.CombinedFootingAnalysis.base_pressure_rate_of_change_X()[1]
-                - self.CombinedFootingAnalysis.base_pressure_rate_of_change_X()[0]
-            ) / self.CombinedFootingAnalysis.foundation_length
-            cy = (
-                self.CombinedFootingAnalysis.base_pressure_rate_of_change_Y()[0]
-                - self.CombinedFootingAnalysis.base_pressure_rate_of_change_Y()[1]
-            ) / self.CombinedFootingAnalysis.foundation_width
-            c1 = self.CombinedFootingAnalysis.column_2_geometry[0]
-            c2 = self.CombinedFootingAnalysis.column_2_geometry[1]
-            soil_pressure_ult1 = self.CombinedFootingAnalysis.pad_base_pressures_uls()[
-                0
-            ]
-            eccxa = (
-                self.CombinedFootingAnalysis.column_2_geometry[2]
-                - self.CombinedFootingAnalysis.foundation_length / 2
+        c1 = self.CombinedFootingAnalysis.column_2_geometry[0]
+        c2 = self.CombinedFootingAnalysis.column_2_geometry[1]
+        perimeter_length = punching_perimeter(
+            self._column_outline(self.CombinedFootingAnalysis.column_2_geometry),
+            average_depth,
+            self.CombinedFootingAnalysis.foundation_length,
+            self.CombinedFootingAnalysis.foundation_width,
+        )
+        column_axial_load = (
+            (
+                self.CombinedFootingAnalysis.uls_strength_factor_permanent
+                * self.CombinedFootingAnalysis.column_2_axial_loads[0]
             )
-            eccya = (
-                self.CombinedFootingAnalysis.column_2_geometry[3]
-                - self.CombinedFootingAnalysis.foundation_width / 2
+            + (
+                self.CombinedFootingAnalysis.uls_strength_factor_imposed
+                * self.CombinedFootingAnalysis.column_2_axial_loads[1]
             )
-            ult_pressure_punching_shear = (
-                soil_pressure_ult1
-                + (
-                    (
-                        self.CombinedFootingAnalysis.foundation_length / 2
-                        + eccxa
-                        - self.CombinedFootingAnalysis.column_2_geometry[0] / 2
-                        - average_depth
-                    )
-                    + 0.5
-                    * (
-                        self.CombinedFootingAnalysis.column_2_geometry[0]
-                        + 2 * average_depth
-                    )
-                )
-                * cx
-                / self.CombinedFootingAnalysis.foundation_width
-                - (
-                    (
-                        self.CombinedFootingAnalysis.foundation_width / 2
-                        + eccya
-                        - self.CombinedFootingAnalysis.column_2_geometry[1] / 2
-                        - average_depth
-                    )
-                    + 0.5
-                    * (
-                        self.CombinedFootingAnalysis.column_2_geometry[1]
-                        + 2 * average_depth
-                    )
-                )
-                * cy
-                / self.CombinedFootingAnalysis.foundation_length
+            + (
+                self.CombinedFootingAnalysis.uls_strength_factor_imposed
+                * self.CombinedFootingAnalysis.column_2_axial_loads[2]
             )
-            area = (
-                (c1 * c2)
-                + (2 * (c1 + c2) * average_depth)
-                + (math.pi * average_depth**2)
+        )
+        design_punching_shear_force = column_axial_load - self._soil_relief(
+            self.CombinedFootingAnalysis.column_2_geometry, average_depth
+        )
+        column_ult_moment_Xdir = (
+            (
+                self.CombinedFootingAnalysis.uls_strength_factor_permanent
+                * self.CombinedFootingAnalysis.column_2_moments_xdir[0]
             )
-            perimeter_length = 2 * (c1 + c2) + 2 * (math.pi * average_depth)
-            fdn_loads = self.foundation_loads(
-                self.CombinedFootingAnalysis.foundation_thickness * 1000,
-                self.CombinedFootingAnalysis.soil_depth_abv_foundation * 1000,
-                self.CombinedFootingAnalysis.soil_unit_weight,
-                self.CombinedFootingAnalysis.concrete_unit_weight,
+            + (
+                self.CombinedFootingAnalysis.uls_strength_factor_imposed
+                * self.CombinedFootingAnalysis.column_2_moments_xdir[1]
             )
-            fdn_loads_ult = (
-                1.35
-                * sum(fdn_loads)
-                * self.CombinedFootingAnalysis.area_of_foundation()
+            + (
+                self.CombinedFootingAnalysis.uls_strength_factor_imposed
+                * self.CombinedFootingAnalysis.column_2_moments_xdir[2]
             )
-            column_axial_load = (
-                (
-                    self.CombinedFootingAnalysis.uls_strength_factor_permanent
-                    * self.CombinedFootingAnalysis.column_2_axial_loads[0]
-                )
-                + (
-                    self.CombinedFootingAnalysis.uls_strength_factor_imposed
-                    * self.CombinedFootingAnalysis.column_2_axial_loads[1]
-                )
-                + (
-                    self.CombinedFootingAnalysis.uls_strength_factor_imposed
-                    * self.CombinedFootingAnalysis.column_2_axial_loads[2]
-                )
+        )
+        column_ult_moment_Ydir = (
+            (
+                self.CombinedFootingAnalysis.uls_strength_factor_permanent
+                * self.CombinedFootingAnalysis.column_2_moments_ydir[0]
             )
-            design_punching_shear_force = (
-                column_axial_load
-                + (
-                    (fdn_loads_ult / self.CombinedFootingAnalysis.area_of_foundation())
-                    - ult_pressure_punching_shear
-                )
-                * area
+            + (
+                self.CombinedFootingAnalysis.uls_strength_factor_imposed
+                * self.CombinedFootingAnalysis.column_2_moments_ydir[1]
             )
-            column_ult_moment_Xdir = (
-                (
-                    self.CombinedFootingAnalysis.uls_strength_factor_permanent
-                    * self.CombinedFootingAnalysis.column_2_moments_xdir[0]
-                )
-                + (
-                    self.CombinedFootingAnalysis.uls_strength_factor_imposed
-                    * self.CombinedFootingAnalysis.column_2_moments_xdir[1]
-                )
-                + (
-                    self.CombinedFootingAnalysis.uls_strength_factor_imposed
-                    * self.CombinedFootingAnalysis.column_2_moments_xdir[2]
-                )
+            + (
+                self.CombinedFootingAnalysis.uls_strength_factor_imposed
+                * self.CombinedFootingAnalysis.column_2_moments_ydir[2]
             )
-            column_ult_moment_Ydir = (
-                (
-                    self.CombinedFootingAnalysis.uls_strength_factor_permanent
-                    * self.CombinedFootingAnalysis.column_2_moments_ydir[0]
-                )
-                + (
-                    self.CombinedFootingAnalysis.uls_strength_factor_imposed
-                    * self.CombinedFootingAnalysis.column_2_moments_ydir[1]
-                )
-                + (
-                    self.CombinedFootingAnalysis.uls_strength_factor_imposed
-                    * self.CombinedFootingAnalysis.column_2_moments_ydir[2]
-                )
-            )
-            design_punching_shear_force_eff = design_punching_shear_force * (
-                1
-                + 1
-                * abs(column_ult_moment_Xdir)
-                / design_punching_shear_force
-                * self.CombinedFootingAnalysis.column_2_geometry[1]
-                + 1
-                * abs(column_ult_moment_Ydir)
-                / design_punching_shear_force
-                * self.CombinedFootingAnalysis.column_2_geometry[0]
-            )
-            # average_depth is 2d here, the stress acts on the depth d
-            ved = (design_punching_shear_force_eff * 1000) / (
-                perimeter_length * np.average([self.dy, self.dx]) * 1000000
-            )
-            if (
-                self.CombinedFootingAnalysis.eccentricity_X_direction_uls() == 0
-                and self.CombinedFootingAnalysis.eccentricity_Y_direction_uls() == 0
-            ):
-                ved_design = ved
-            elif (
-                self.CombinedFootingAnalysis.eccentricity_X_direction_uls() != 0
-                or self.CombinedFootingAnalysis.eccentricity_Y_direction_uls() != 0
-            ):
-                column_ratio = c1 / c2
-                if column_ratio <= 0.5:
-                    column_ratio = 0.5
-                elif column_ratio >= 3:
-                    column_ratio = 3
-                k = column_punching_coefficient_k(column_ratio)
-                W = (
-                    c1 * c2
-                    + (2 * c2 * average_depth)
-                    + (0.5 * c1**2)
-                    + (4 * average_depth**2)
-                    + (math.pi * c1 * average_depth)
-                )
-                foundation_moments = abs(
-                    column_ult_moment_Xdir + column_ult_moment_Ydir
-                )
-                if self.beta == 1:
-                    beta = 1 + (
-                        k
-                        * (foundation_moments / design_punching_shear_force_eff)
-                        * (perimeter_length / W)
-                    )
-                elif self.beta != 1:
-                    beta = self.beta
-                ved_design = ved * beta
-            if self.__punching_shear()[1] > ved_design:
-                status = f"The maximum punching shear resistance of {round(self.__punching_shear()[1],3)}N/mm\u00b2 exceeds the design punching shear stress of {round(ved_design,3)}N/mm\u00b2 - PASS!!!"
-            elif self.__punching_shear()[1] < ved_design:
-                status = f"The maximum punching shear resistance of {round(self.__punching_shear()[1],3)}N/mm\u00b2 is less than the design punching shear stress of {round(ved_design,3)}N/mm\u00b2 - FAIL!!!"
-            return {
-                "design_punching_shear_stress": ved_design,
-                "shear_resistance_max": self.__punching_shear()[1],
-                "status": status,
-            }
+        )
+        ved_design = punching_shear_stress(
+            design_punching_shear_force,
+            perimeter_length,
+            np.average([self.dy, self.dx]),
+            average_depth,
+            c1,
+            c2,
+            column_ult_moment_Xdir,
+            column_ult_moment_Ydir,
+            self.beta,
+            self._perimeter_moduli(
+                self.CombinedFootingAnalysis.column_2_geometry, average_depth
+            ),
+        )[0]
+        if self.__punching_shear()[1] > ved_design:
+            status = f"The maximum punching shear resistance of {round(self.__punching_shear()[1], 3)}N/mm\u00b2 exceeds the design punching shear stress of {round(ved_design, 3)}N/mm\u00b2 - PASS!!!"
+        elif self.__punching_shear()[1] < ved_design:
+            status = f"The maximum punching shear resistance of {round(self.__punching_shear()[1], 3)}N/mm\u00b2 is less than the design punching shear stress of {round(ved_design, 3)}N/mm\u00b2 - FAIL!!!"
+        return {
+            "design_punching_shear_stress": ved_design,
+            "shear_resistance_max": self.__punching_shear()[1],
+            "status": status,
+        }
+
+    def col_1_punching_shear_check_critical(self):
+        """
+        Finds the governing control perimeter between 0.25d and 2d of column 1, clause 6.4.4(2).
+
+        Returns
+        -------
+        dict
+            Distance from the column face in m, design stress and resistance in N/mm2, and
+            status.
+        """
+        base = self.CombinedFootingAnalysis
+        return self._punching_critical(
+            base.column_1_geometry,
+            base.column_1_axial_loads,
+            base.column_1_moments_xdir,
+            base.column_1_moments_ydir,
+        )
+
+    def col_2_punching_shear_check_critical(self):
+        """
+        Finds the governing control perimeter between 0.25d and 2d of column 2, clause 6.4.4(2).
+
+        Returns
+        -------
+        dict
+            Distance from the column face in m, design stress and resistance in N/mm2, and
+            status.
+        """
+        base = self.CombinedFootingAnalysis
+        return self._punching_critical(
+            base.column_2_geometry,
+            base.column_2_axial_loads,
+            base.column_2_moments_xdir,
+            base.column_2_moments_ydir,
+        )
 
 
 if __name__ == "__main__":
@@ -3756,12 +3763,12 @@ if __name__ == "__main__":
     comb_footing.update_column_2_axial_loads(
         permanent_axial_load=1400, imposed_axial_load=300
     )
-    #print(comb_footing.total_moments_Y_direction_sls())
-    #comb_footing.update_column_1_moments_ydir(0,0,0)
-    #comb_footing.update_column_1_moments_xdir(0,0,0)
-    #comb_footing.update_column_2_moments_xdir(0,0,0)
-    #comb_footing.update_column_2_moments_ydir(0,0,0)
-    #print(comb_footing.pad_base_pressures_sls())
+    # print(comb_footing.total_moments_Y_direction_sls())
+    # comb_footing.update_column_1_moments_ydir(0,0,0)
+    # comb_footing.update_column_1_moments_xdir(0,0,0)
+    # comb_footing.update_column_2_moments_xdir(0,0,0)
+    # comb_footing.update_column_2_moments_ydir(0,0,0)
+    # print(comb_footing.pad_base_pressures_sls())
     # Update foundation loads
     comb_footing.foundation_loads(
         foundation_thickness=850,
@@ -3778,9 +3785,8 @@ if __name__ == "__main__":
         bar_diameterX=16,
         bar_diameterY=16,
     )
-    #print(comb_footing_design.area_of_steel_reqd_X_dir())
-    #print(comb_footing_design.area_of_steel_reqd_Y_dir())
-    #print(comb_footing_design.reinforcement_prov_flexure_X_dir_TOP())
-    #print(comb_footing_design.reinforcement_prov_flexure_X_dir_Bottom())
+    # print(comb_footing_design.area_of_steel_reqd_X_dir())
+    # print(comb_footing_design.area_of_steel_reqd_Y_dir())
+    # print(comb_footing_design.reinforcement_prov_flexure_X_dir_TOP())
+    # print(comb_footing_design.reinforcement_prov_flexure_X_dir_Bottom())
     print(comb_footing.pad_base_pressures_sls())
-
