@@ -592,3 +592,29 @@ def test_perimeter_around_columns_that_are_not_in_line():
     column = (1.4, 2.6, 1.0, 1.4)
     assert (moment_x, moment_y) == pytest.approx(
         punching_perimeter_moduli(column, 0.3, 4, 2.4), rel=0.001)
+
+
+def test_bottom_steel_alone_does_not_help_shear_between_two_columns():
+    layout = PileCapAnalysis.standard_layout(6, 450, 3, 150)
+    cap = PileCapAnalysis(layout["foundation_length"], layout["foundation_width"])
+    cap.set_pile_positions(layout["pile_positions"], 450, 75)
+    cap.foundation_loads(1100, 25)
+    for x, permanent, imposed in ((625, 1040, 390), (2825, 1170, 520)):
+        cap.column_axial_loads(
+            permanent, imposed, column_index=cap.add_column_geometry(x, 1050, 400, 400))
+    design = PileCapDesign(cap, 30, 500, 50, 20, 20)
+    before = design.tranverse_shear_check_Xdir()
+    assert "FAIL" in before["status"]
+    design.reinforcement_provision_flexure_X_dir(5000)
+    assert design.tranverse_shear_check_Xdir() == before
+    # the piles between the columns cause tension at the top, so the top steel is also needed
+    design.reinforcement_provision_flexure_X_dir_Top(5000)
+    after = design.tranverse_shear_check_Xdir()
+    assert after["design_shear_resistance"] > before["design_shear_resistance"]
+    assert "PASS" in after["status"]
+
+
+def test_top_steel_does_not_change_the_shear_check_of_a_single_column(four_piles):
+    before = four_piles.tranverse_shear_check_Xdir()
+    four_piles.reinforcement_provision_flexure_X_dir_Top(6000)
+    assert four_piles.tranverse_shear_check_Xdir() == before

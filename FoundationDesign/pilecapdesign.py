@@ -1348,12 +1348,13 @@ class PileCapDesign(PileCapAnalysis):
 
         Returns
         -------
-        tuple of float
-            Shear at the critical plane and at the column face in kN.
+        tuple
+            Shear at the column face in kN, then a list with the critical shear in kN on each side
+            of the columns and the sides of the cap that are in tension there.
         """
         d = self.dx if axis == "X" else self.dy
         reach = (0.3 * self.pile_diameter - self.pile_tolerance) / 1000
-        critical = face_shear = 0.0
+        critical, face_shear = [], 0.0
         for factors in self._uls_combinations():
             length, width, piles, columns = self._axis_data(axis, factors)
             udl = sum(self._area_pressures(factors)) * width
@@ -1375,8 +1376,27 @@ class PileCapDesign(PileCapAnalysis):
                             load * min(max(av, 0.5 * d) / (2 * d), 1) if load > 0 else load
                             for av, load in beyond
                         ) - udl * max(outstand - plane, 0.0)
-                    critical = max(critical, abs(shear))
-        return critical, face_shear
+                    # between two columns the tension can move from the bottom to the top
+                    sections = [face]
+                    if other_columns:
+                        end = min(
+                            side * (c[0] - face) - c[1] / 2
+                            for c in columns
+                            if side * (c[0] - face) > 1e-9
+                        )
+                        sections += [face + side * max(end, 0.0)]
+                        sections += [p for p, _ in piles if 0 < side * (p - face) < end]
+                    moments = [
+                        self._section_forces(axis, section, side, factors)[:2]
+                        for section in sections
+                    ]
+                    tension = set()
+                    if any(moment + extra > 1e-6 for moment, extra in moments):
+                        tension.add("bottom")
+                    if any(extra - moment > 1e-6 for moment, extra in moments):
+                        tension.add("top")
+                    critical.append((abs(shear), tension or {"bottom"}))
+        return face_shear, critical
 
     def get_design_shear_force_X(self):
         """
@@ -1387,7 +1407,7 @@ class PileCapDesign(PileCapAnalysis):
         float
             Design shear force in kN.
         """
-        return round(self._design_shear("X")[0], 3)
+        return round(max(shear for shear, _ in self._design_shear("X")[1]), 3)
 
     def get_design_shear_force_Y(self):
         """
@@ -1398,7 +1418,7 @@ class PileCapDesign(PileCapAnalysis):
         float
             Design shear force in kN.
         """
-        return round(self._design_shear("Y")[0], 3)
+        return round(max(shear for shear, _ in self._design_shear("Y")[1]), 3)
 
     def _steel_required(self, axis):
         """
@@ -1614,6 +1634,9 @@ class PileCapDesign(PileCapAnalysis):
         """
         Checks the one-way shear in one direction.
 
+        The steel on the side of the cap in tension is used. Between two columns, both sides can be
+        in tension, and the side with the lower resistance is used.
+
         Parameters
         ----------
         axis : str
@@ -1625,14 +1648,25 @@ class PileCapDesign(PileCapAnalysis):
             Design shear and resistance in kN at the critical plane and at the column face,
             and status.
         """
-        shear, face_shear = self._design_shear(axis)
+        face_shear, critical = self._design_shear(axis)
         d, width = (
             (self.dx * 1000, self.foundation_width)
             if axis == "X"
             else (self.dy * 1000, self.foundation_length)
         )
-        rho = self._reinforcement_provision(axis)["area_provided"] / (1000 * d)
-        resistance = shear_stress_check_1d(d, rho, self.fck) * width * d
+        ratios = {
+            face: self._reinforcement_provision(axis, face=face)["area_provided"] / (1000 * d)
+            for face in ("bottom", "top")
+        }
+        rho = ratios["bottom"]
+        resistances = {
+            face: shear_stress_check_1d(d, ratio, self.fck) * width * d
+            for face, ratio in ratios.items()
+        }
+        shear, resistance = max(
+            ((force, min(resistances[face] for face in tension)) for force, tension in critical),
+            key=lambda check: check[0] / check[1],
+        )
         # At the column face vEd = V / (b d), clause 6.2.2(6), against the same limit
         # as punching, 0.5 v fcd.
         maximum = punching_shear_resistance(self.fck, d / 1000, rho)[0] * width * d

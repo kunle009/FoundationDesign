@@ -7,6 +7,7 @@
   column and pile punching, and corner pile shear.
 - A pile cap can have one or two columns. If the two columns are close to each other, the
   library also checks if they can punch through the cap together.
+- The one-way shear check uses the reinforcement on the side of the cap that is in tension.
 - The top reinforcement between two columns can be selected with
   `reinforcement_provision_flexure_X_dir_Top` and `reinforcement_provision_flexure_Y_dir_Top`.
 - Pile cap plots use the same style as pads and combined footings. The layout shows the
