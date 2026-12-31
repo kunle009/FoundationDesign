@@ -1,5 +1,5 @@
 """
-Default plot style of the library, shared by every foundation type.
+Module that contains the plot style used for all the foundation plots in the library.
 """
 
 import plotly.graph_objects as go
@@ -10,7 +10,8 @@ COLUMN, LOAD = "#9aa5b1", "#b45309"
 
 def _title(title, unit="", columns=()):
     """
-    Returns the plot title in the library style.
+    Function to write the title of a plot. The unit is added in brackets, and the title also shows
+    if the columns are shaded.
 
     Parameters
     ----------
@@ -19,12 +20,12 @@ def _title(title, unit="", columns=()):
     unit : str, default ""
         Unit of the plotted values.
     columns : sequence, default ()
-        Shaded columns, mentioned in the title if there are any.
+        The columns shaded on the plot.
 
     Returns
     -------
     dict
-        Plotly title settings.
+        The title settings used by plotly.
     """
     text = f"<b>{title}</b>" + (f" ({unit})" if unit else "")
     if columns:
@@ -34,14 +35,14 @@ def _title(title, unit="", columns=()):
 
 def _apply_layout(fig, title, height):
     """
-    Applies the fonts, margins and background shared by every plot.
+    Function to set the font, margins and background of a plot, so that all the plots look the same.
 
     Parameters
     ----------
     fig : plotly.graph_objs.Figure
         Figure to update.
     title : dict
-        Title settings from ``_title``.
+        The title settings gotten from the _title function.
     height : int
         Height of the figure in pixels.
     """
@@ -60,7 +61,8 @@ def _apply_layout(fig, title, height):
 
 def _shade_columns(fig, columns):
     """
-    Shades the columns over the height of the plot. Overlapping columns are shaded once.
+    Function to shade the position of the columns on a plot. If two columns overlap, they are shaded
+    as one.
 
     Parameters
     ----------
@@ -83,25 +85,26 @@ def _shade_columns(fig, columns):
 
 def style_plot(fig, title, unit, columns=(), below=False):
     """
-    Converts a finished beam plot from newtons to kilonewtons and restyles it.
+    Function to change a bending moment or shear force plot from N to kN and apply the plot style of
+    the library.
 
     Parameters
     ----------
     fig : plotly.graph_objs.Figure
-        Bending moment or shear force figure in N.m or N from the IndeterminateBeam package.
+        The bending moment (N.m) or shear force (N) plot gotten from the IndeterminateBeam package.
     title : str
         Title of the plot.
     unit : str
-        Unit shown after conversion, "kN.m" or "kN".
+        The unit to show on the plot, "kN.m" or "kN".
     columns : sequence of (left_face, right_face), default ()
         Column faces in m, shaded on the plot.
     below : bool, default False
-        If True positive values are drawn downwards.
+        If True, positive values are drawn downwards.
 
     Returns
     -------
     plotly.graph_objs.Figure
-        New styled figure. The original figure is not changed.
+        A new plot in the style of the library. The original plot is not changed.
     """
     xs = list(fig.data[0].x)
     ys = [None if v is None else v / 1000 for v in fig.data[0].y]
@@ -184,7 +187,7 @@ def style_plot(fig, title, unit, columns=(), below=False):
 
 def plan_plot(title, length, width, columns, corner_values=None, unit=""):
     """
-    Draws the plan of a footing and its columns.
+    Function to plot the plan of a footing, showing the position of the columns on it.
 
     Parameters
     ----------
@@ -197,7 +200,8 @@ def plan_plot(title, length, width, columns, corner_values=None, unit=""):
     columns : sequence of (name, x, y, column_length, column_width)
         Name, centre and size of each column in m.
     corner_values : sequence of float, optional
-        Values shown at the bottom left, top left, bottom right and top right corners.
+        The values to show at the bottom left, top left, bottom right and top right corners, for
+        example the base pressures.
     unit : str, default ""
         Unit of the corner values.
 
@@ -260,12 +264,13 @@ def plan_plot(title, length, width, columns, corner_values=None, unit=""):
 
 def loading_plot(beam, title, length, columns=()):
     """
-    Draws the loads acting on a footing. The loads are not drawn to a common scale.
+    Function to plot the loads acting on a footing. The size of the arrows is only for illustration,
+    the loads are not drawn to the same scale.
 
     Parameters
     ----------
     beam : indeterminatebeam.Beam
-        Beam model of the footing, with loads in N and m.
+        The beam model of the footing. The loads are in N and the lengths are in m.
     title : str
         Title of the plot.
     length : float
@@ -276,7 +281,7 @@ def loading_plot(beam, title, length, columns=()):
     Returns
     -------
     plotly.graph_objs.Figure
-        Loading diagram with values in kN/m, kN and kN.m.
+        The loading diagram, with the values in kN/m, kN and kN.m.
     """
     fig = go.Figure()
     _shade_columns(fig, columns)
@@ -340,18 +345,20 @@ def loading_plot(beam, title, length, columns=()):
 
 def _draw_distributed_load(fig, load, length, columns):
     """
-    Draws one distributed load, above the footing if it acts downwards and below if upwards.
+    Function to draw a distributed load. Loads acting downwards are drawn above the footing while
+    loads acting upwards are drawn below it.
 
     Parameters
     ----------
     fig : plotly.graph_objs.Figure
         Figure to update.
     load : indeterminatebeam load
-        Uniform or linearly varying load in N/m.
+        The uniform or trapezoidal load to be drawn in N/m.
     length : float
         Length of the footing along the plot in m.
     columns : sequence of (left_face, right_face)
-        Column faces in m, kept clear of the label of a uniform load.
+        Column faces in m. This is used to place the label of a uniform load where it does not touch
+        the columns.
     """
     if isinstance(getattr(load, "force", None), tuple):
         start, end = (float(force) / 1000 for force in load.force)

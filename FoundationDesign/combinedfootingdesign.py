@@ -179,15 +179,15 @@ class CombinedFootingAnalysis:
             used to model eccentric foundations i.e a situation where the column is not placed
             centrally on the foundation. If the column is at the centre of the foundation then
             this value should be equal to the foundation length divided by two.
-            Else the distance should be specified. (default unit mm). The full column footprint
-            must remain within the foundation and leave a positive gap from the other column.
+            Else the distance should be specified. (default unit mm). The whole column must be on
+            the foundation and it must not touch the other column.
         col_pos_ydir : float
             The position of the column along the width of the foundation in the y axis.
             This is used to model eccentric foundations i.e a situation where the column
             is not placed centrally on the foundation. If the column is at the centre of the
             foundation then this value should be equal to the foundation width divided by two.
-            Else the distance should be specified. (default unit mm). The full column footprint
-            must remain within the foundation.
+            Else the distance should be specified. (default unit mm). The whole column must be on
+            the foundation.
         """
 
         assert_strictly_positive_number(column_length, "column_length")
@@ -240,15 +240,15 @@ class CombinedFootingAnalysis:
             This is used to model eccentric foundations i.e a situation where the column is not
             placed centrally on the foundation. If the column is at the centre of the foundation
             then this value should be equal to the foundation length divided by two.
-            Else the distance should be specified. (default unit mm). The full column footprint
-            must remain within the foundation and leave a positive gap from the other column.
+            Else the distance should be specified. (default unit mm). The whole column must be on
+            the foundation and it must not touch the other column.
         col_pos_ydir : float
             The position of the column along the width of the foundation in the y axis.
             This is used to model eccentric foundations i.e a situation where the column is not
             placed centrally on the foundation. If the column is at the centre of the foundation
             then this value should be equal to the foundation width divided by two.
-            Else the distance should be specified. (default unit mm). The full column footprint
-            must remain within the foundation.
+            Else the distance should be specified. (default unit mm). The whole column must be on
+            the foundation.
         """
 
         assert_strictly_positive_number(column_length, "column_length")
@@ -694,7 +694,8 @@ class CombinedFootingAnalysis:
         consider_self_weight: bool = True,
     ):
         """
-        Calculates the foundation and soil surcharge load intensities per unit area.
+        Calculates the foundation self weight, which includes the weight of the soil above the
+        foundation (surcharge load) and also the self weight of the concrete base.
 
         Parameters
         ----------
@@ -706,18 +707,18 @@ class CombinedFootingAnalysis:
             500mm, If this value should not be included in the calculations, then this parameter
             should be explicitly set to zero, by default 500mm
         soil_unit_weight : float, optional
-            Soil unit weight in kN/m^3. The default value is 18 kN/m^3.
+            The unit weight of the soil. The default value is 18kN/m^3. (default unit kN/m^3).
         concrete_unit_weight : float, optional
-            Concrete unit weight in kN/m^3. The default value is 24 kN/m^3.
+            The unit weight of the concrete. The default value is 24kN/m^3. (default unit kN/m^3).
         consider_self_weight : bool, optional
-            If true, include concrete self-weight intensity in the returned values.
+            If True, the self weight of the concrete base is added. If False, the self weight is not
+            considered.
 
         Returns
         -------
         list of float
-            Two load intensities in kN/m^2: concrete self-weight intensity first
-            (zero when ``consider_self_weight`` is false), followed by the soil
-            surcharge intensity.
+            The foundation self weight and the soil weight in kN/m2. The foundation self weight is
+            zero if consider_self_weight is set to False.
         """
         assert_nonnegative_finite_number(foundation_thickness, "foundation_thickness")
         assert_nonnegative_finite_number(
@@ -753,17 +754,19 @@ class CombinedFootingAnalysis:
 
     def plot_geometry(self, show_plot=True):
         """
-        Plots the footing and both column footprints.
+        Plots the geometry of the foundation, showing the position of the two columns relative to
+        the base.
 
         Parameters
         ----------
         show_plot : bool, default True
-            If True the figure is displayed, otherwise it is returned.
+            If True, the plot is shown. If False, the plot is returned instead, so that it can be
+            edited or saved.
 
         Returns
         -------
         plotly.graph_objs.Figure or None
-            The figure when ``show_plot`` is False, otherwise None.
+            The plot, if show_plot is set to False.
         """
         length_1, width_1, x_1, y_1 = self.column_1_geometry
         length_2, width_2, x_2, y_2 = self.column_2_geometry
@@ -1103,7 +1106,8 @@ class CombinedFootingAnalysis:
         Returns
         -------
         dict
-            Dictionary containing calculated result values and a status message.
+            The minimum and maximum pressure on the foundation, with a status showing if the bearing
+            capacity is exceeded or not.
         """
         minimum_pad_pressure = min(self.pad_base_pressures_sls())
         maximum_pad_pressure = max(self.pad_base_pressures_sls())
@@ -1124,8 +1128,8 @@ class CombinedFootingAnalysis:
         Calculates the minimum area of base required taking into account the moments
         imposed on the foundation. Should be used as a rough estimate not a definitive guide.
 
-        The smallest square base, in 50mm steps, that keeps the pressure within the soil bearing
-        capacity without uplift is used.
+        This is done by increasing the size of a square base in steps of 50mm until the pressure is
+        within the soil bearing capacity and there is no uplift.
 
         Returns
         -------
@@ -1241,9 +1245,9 @@ class CombinedFootingAnalysis:
         Returns
         -------
         list of float or str
-            Suggested column-centre positions in metres, ordered as column 1 x,
-            column 2 x, and shared y. Returns an explanatory string if no
-            geometry can be found.
+            The best position in m for the first column and the second column along the x direction,
+            then the best position of the two columns along the y direction. If no position is
+            found, a message is returned instead.
         """
         try:
             x = self.foundation_length
@@ -1401,12 +1405,13 @@ class CombinedFootingAnalysis:
         Parameters
         ----------
         show_plot : bool, default True
-            If True the figure is displayed, otherwise it is returned.
+            If True, the plot is shown. If False, the plot is returned instead, so that it can be
+            edited or saved.
 
         Returns
         -------
         plotly.graph_objs.Figure or None
-            The figure when ``show_plot`` is False, otherwise None.
+            The plot, if show_plot is set to False.
         """
         try:
             x_1, x_2, y = self.foundation_geometry_optimizer()[:3]
@@ -1516,7 +1521,7 @@ class CombinedFootingAnalysis:
         Returns
         -------
         list
-            Factored axial loads for columns 1 and 2, in kN.
+            The ultimate axial loads of column 1 and column 2 in kN.
         """
         partial_factor_set = [
             self.uls_strength_factor_permanent,
@@ -1886,12 +1891,12 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
         bar_diameterY: int = 16,
     ):
         """
-        Auxiliary class that initializes a combined footing design.
+        Auxiliary class that initializes combined foundation object for design.
 
         Parameters
         ----------
         CombinedFootingAnalysis : Class
-            An initialized combined footing analysis object.
+            The combined footing that has been analysed and is to be designed.
         fck : float, default 25
             Characteristic compressive cylinder strength in N/mm2.
             Accepted range of values [16,20,25,30,32,35,37,40,45,55]
@@ -1938,19 +1943,21 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
 
     def __column_torques(self, direction, position):
         """
-        Converts the design column moments, plus horizontal load times thickness, to beam torques.
+        Converts the column moments to point torques that can be added to the beam model. The moment
+        caused by the horizontal loads acting over the foundation thickness is also included.
 
         Parameters
         ----------
         direction : str
-            Load direction, "x" or "y".
+            The direction of the loads, "x" or "y".
         position : int
-            Index of the column position in the column geometry list, 2 for x and 3 for y.
+            Where the column position is in the column geometry list. This is 2 for the x direction
+            and 3 for the y direction.
 
         Returns
         -------
         list of PointTorque
-            One torque for each column.
+            The point torque of each column.
         """
         base = self.CombinedFootingAnalysis
         factors = [
@@ -2107,17 +2114,18 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
 
     def __analysed_beam(self, direction):
         """
-        Returns the analysed beam model, solving it again only when the footing changes.
+        Analyses the beam model of the foundation and returns it. The analysis is only repeated if
+        the footing has changed, this helps to save time.
 
         Parameters
         ----------
         direction : str
-            Direction of the beam model, "X" or "Y".
+            The direction to be analysed, "X" or "Y".
 
         Returns
         -------
         Beam
-            Analysed beam object of the IndeterminateBeam package.
+            The analysed beam, wrapped around the beam class of the IndeterminateBeam package.
         """
         base = self.CombinedFootingAnalysis
         state = (
@@ -2137,18 +2145,19 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
 
     def __column_faces(self, direction):
         """
-        Returns the column faces along one direction for the plots.
+        Gets the position of the column faces along one direction. This is used to show the columns
+        on the plots.
 
         Parameters
         ----------
         direction : str
-            Direction of the plot, "X" or "Y".
+            The direction of the plot, "X" or "Y".
 
         Returns
         -------
         list of tuple of float
-            Left and right face of each column in m. In the y direction, columns on the same
-            line are represented by column 1, as in the design.
+            The left and right face of each column in m. In the y direction, if the two columns are
+            on the same line, only column 1 is used, just like in the design.
         """
         size, position = (0, 2) if direction == "X" else (1, 3)
         geometry = [
@@ -2172,12 +2181,13 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
         Parameters
         ----------
         show_plot : bool, default True
-            If True the figure is displayed, otherwise it is returned.
+            If True, the plot is shown. If False, the plot is returned instead, so that it can be
+            edited or saved.
 
         Returns
         -------
         plotly.graph_objs.Figure or None
-            The figure when ``show_plot`` is False, otherwise None.
+            The plot, if show_plot is set to False.
         """
         fig = loading_plot(
             self.__loading_diagrams_X_dir(),
@@ -2199,12 +2209,13 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
         Parameters
         ----------
         show_plot : bool, default True
-            If True the figure is displayed, otherwise it is returned.
+            If True, the plot is shown. If False, the plot is returned instead, so that it can be
+            edited or saved.
 
         Returns
         -------
         plotly.graph_objs.Figure or None
-            The figure when ``show_plot`` is False, otherwise None.
+            The plot, if show_plot is set to False.
         """
         fig = loading_plot(
             self.__loading_diagrams_Y_dir(),
@@ -2225,12 +2236,13 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
         Parameters
         ----------
         show_plot : bool, default True
-            If True the figure is displayed, otherwise it is returned.
+            If True, the plot is shown. If False, the plot is returned instead, so that it can be
+            edited or saved.
 
         Returns
         -------
         plotly.graph_objs.Figure or None
-            The figure when ``show_plot`` is False, otherwise None.
+            The plot, if show_plot is set to False.
         """
         foundation = self.__loading_diagrams_X_dir()
         foundation.analyse()
@@ -2256,12 +2268,13 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
         Parameters
         ----------
         show_plot : bool, default True
-            If True the figure is displayed, otherwise it is returned.
+            If True, the plot is shown. If False, the plot is returned instead, so that it can be
+            edited or saved.
 
         Returns
         -------
         plotly.graph_objs.Figure or None
-            The figure when ``show_plot`` is False, otherwise None.
+            The plot, if show_plot is set to False.
         """
         foundation = self.__loading_diagrams_Y_dir()
         foundation.analyse()
@@ -2287,12 +2300,13 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
         Parameters
         ----------
         show_plot : bool, default True
-            If True the figure is displayed, otherwise it is returned.
+            If True, the plot is shown. If False, the plot is returned instead, so that it can be
+            edited or saved.
 
         Returns
         -------
         plotly.graph_objs.Figure or None
-            The figure when ``show_plot`` is False, otherwise None.
+            The plot, if show_plot is set to False.
         """
         foundation = self.__loading_diagrams_X_dir()
         foundation.analyse()
@@ -2322,12 +2336,13 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
         Parameters
         ----------
         show_plot : bool, default True
-            If True the figure is displayed, otherwise it is returned.
+            If True, the plot is shown. If False, the plot is returned instead, so that it can be
+            edited or saved.
 
         Returns
         -------
         plotly.graph_objs.Figure or None
-            The figure when ``show_plot`` is False, otherwise None.
+            The plot, if show_plot is set to False.
         """
         foundation = self.__loading_diagrams_Y_dir()
         foundation.analyse()
@@ -2357,7 +2372,8 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
         Returns
         -------
         list of float
-            Negative and positive design bending moments in kN m, in that order.
+            The negative design bending moment, then the positive design bending moment (default
+            unit - kNm)
         """
         foundation = self.__analysed_beam("X")
         point_1 = (
@@ -2391,7 +2407,8 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
         Returns
         -------
         list of float
-            Negative and positive design bending moments in kN m, in that order.
+            The negative design bending moment, then the positive design bending moment (default
+            unit - kNm)
         """
         foundation = self.__analysed_beam("Y")
         column_1_pos_ydir = self.CombinedFootingAnalysis.column_1_geometry[3]
@@ -2520,8 +2537,8 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
         Returns
         -------
         dict
-            Required reinforcement area per metre for the top and bottom steel, in
-            that order, and compression-reinforcement status.
+            Area of steel required for the top and bottom steel in the x direction (default unit
+            mm2/m), with a status that shows if compression reinforcement is required.
         """
         Med = np.array(self.get_design_moment_X())
         area_required_per_m = np.ones(2)
@@ -2563,8 +2580,8 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
         Returns
         -------
         list of list
-            One ``[steel_class, bar_diameter, spacing, provided_area]`` list for
-            the top steel, then one for the bottom steel. Diameters and spacing are in mm; area is in mm^2/m.
+            Reinforcement provision for the top steel, then the bottom steel. Each one contains the
+            steel class, steel diameter in mm, spacing in mm and area provided in mm2/m.
         """
         # In developing the web front end version of this code there would be a combobox
         # that includes
@@ -2589,13 +2606,14 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
         Parameters
         ----------
         area_of_steel_provided : float, optional
-            Steel area chosen by the user in mm2/m. It is checked against the required area. By
-            default bars are selected automatically.
+            Area of steel the user wants to provide (default unit mm2/m). This is checked against
+            the area of steel required. If it is not given, the bars are selected automatically.
 
         Returns
         -------
         dict
-            Provided reinforcement details and a status message.
+            The steel class, bar diameter, bar spacing and area provided, with a status showing if
+            the area provided is enough.
         """
         # In developing the web front end version of this code there would be a combobox that
         # includes the bar diameters and equivalent reinforcement
@@ -2640,13 +2658,15 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
         Parameters
         ----------
         area_of_steel_provided : float, optional
-            Steel area chosen by the user in mm2/m. It is checked against the required area and
-            used in the shear checks. By default bars are selected automatically.
+            Area of steel the user wants to provide (default unit mm2/m). This is checked against
+            the area of steel required and it is also used for the shear checks. If it is not given,
+            the bars are selected automatically.
 
         Returns
         -------
         dict
-            Dictionary containing calculated result values and a status message.
+            The steel class, bar diameter, bar spacing and area provided, with a status showing if
+            the area provided is enough.
         """
         # In developing the web front end version of this code there would be a combobox that
         # includes the bar diameters and equivalent reinforcement
@@ -2691,8 +2711,8 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
         Returns
         -------
         dict
-            Required reinforcement area per metre for the top and bottom steel, in
-            that order, and compression-reinforcement status.
+            Area of steel required for the top and bottom steel in the y direction (default unit
+            mm2/m), with a status that shows if compression reinforcement is required.
         """
         Med = np.array(self.get_design_moment_Y())
         area_required_per_m = np.ones(2)
@@ -2733,8 +2753,8 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
         Returns
         -------
         list of list
-            One ``[steel_class, bar_diameter, spacing, provided_area]`` list for
-            the top steel, then one for the bottom steel. Diameters and spacing are in mm; area is in mm^2/m.
+            Reinforcement provision for the top steel, then the bottom steel. Each one contains the
+            steel class, steel diameter in mm, spacing in mm and area provided in mm2/m.
         """
         # In developing the web front end version of this code there would be a
         # combobox that includes the bar diameters and equivalent reinforcement
@@ -2756,13 +2776,14 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
         Parameters
         ----------
         area_of_steel_provided : float, optional
-            Steel area chosen by the user in mm2/m. It is checked against the required area. By
-            default bars are selected automatically.
+            Area of steel the user wants to provide (default unit mm2/m). This is checked against
+            the area of steel required. If it is not given, the bars are selected automatically.
 
         Returns
         -------
         dict
-            Dictionary containing calculated result values and a status message.
+            The steel class, bar diameter, bar spacing and area provided, with a status showing if
+            the area provided is enough.
         """
         # In developing the web front end version of this code there would be a combobox that
         # includes the bar diameters and equivalent reinforcement
@@ -2807,13 +2828,15 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
         Parameters
         ----------
         area_of_steel_provided : float, optional
-            Steel area chosen by the user in mm2/m. It is checked against the required area and
-            used in the shear checks. By default bars are selected automatically.
+            Area of steel the user wants to provide (default unit mm2/m). This is checked against
+            the area of steel required and it is also used for the shear checks. If it is not given,
+            the bars are selected automatically.
 
         Returns
         -------
         dict
-            Dictionary containing calculated result values and a status message.
+            The steel class, bar diameter, bar spacing and area provided, with a status showing if
+            the area provided is enough.
         """
         # In developing the web front end version of this code there would be a combobox that
         # includes the bar diameters and equivalent reinforcement
@@ -2859,7 +2882,8 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
         Returns
         -------
         dict
-            Dictionary containing calculated result values and a status message.
+            The design shear resistance, with a status that compares it with the design shear force
+            for the x direction.
         """
         design_shear_force = self.get_design_shear_force_X()
         as_prov_bot = self.__reinforcement_calculations_X_dir()[1]
@@ -2890,7 +2914,8 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
         Returns
         -------
         dict
-            Dictionary containing calculated result values and a status message.
+            The design shear resistance, with a status that compares it with the design shear force
+            for the y direction.
         """
         design_shear_force = self.get_design_shear_force_Y()
         as_prov_top = self.__reinforcement_calculations_Y_dir()[1]
@@ -2916,8 +2941,9 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
         Returns
         -------
         list of float
-            Punching shear resistance values in N/mm^2, ordered as maximum
-            resistance, basic design resistance, and resistance at 1d.
+            The maximum punching shear resistance according to cl.6.4.5(3), the design punching
+            shear resistance according to exp.6.47 and the design punching shear resistance at 1d
+            according to exp.6.50 of the Eurocode 2, all in N/mm2.
         """
         average_depth = np.average([self.dy, self.dx])
         bottom_reinforcementx = self.__reinforcement_calculations_X_dir()[1]
@@ -2930,7 +2956,7 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
 
     def _column_outline(self, geometry):
         """
-        Returns the column faces in footing coordinates.
+        Calculates the position of the four faces of the column on the foundation.
 
         Parameters
         ----------
@@ -2940,14 +2966,15 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
         Returns
         -------
         tuple of float
-            Column faces (x1, x2, y1, y2) in m.
+            The left, right, bottom and top face of the column (x1, x2, y1, y2) in m.
         """
         length, width, x, y = geometry[:4]
         return (x - length / 2, x + length / 2, y - width / 2, y + width / 2)
 
     def _perimeter_moduli(self, geometry, a):
         """
-        Calculates W1 of the control perimeter.
+        Calculates W1 of the control perimeter. This is used to estimate how much the column moments
+        increase the punching shear stress.
 
         Parameters
         ----------
@@ -2971,7 +2998,8 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
 
     def _soil_relief(self, geometry, a):
         """
-        Calculates the net soil force within the control perimeter.
+        Calculates the upward force from the soil inside the control perimeter. This force reduces
+        the punching shear force on the foundation.
 
         Parameters
         ----------
@@ -2983,7 +3011,7 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
         Returns
         -------
         float
-            Net upward soil force in kN.
+            The upward soil force in kN.
         """
         base = self.CombinedFootingAnalysis
         fdn_loads = self.foundation_loads(
@@ -3006,7 +3034,8 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
 
     def _punching_critical(self, geometry, axial_loads, moments_x, moments_y):
         """
-        Finds the governing control perimeter between 0.25d and 2d, clause 6.4.4(2).
+        Calculates the punching shear at different distances between 0.25d and 2d from the face of a
+        column and returns the most critical one, according to clause 6.4.4(2) of the Eurocode 2.
 
         Parameters
         ----------
@@ -3022,8 +3051,9 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
         Returns
         -------
         dict
-            Distance from the column face in m, design stress and resistance in N/mm2, and
-            status.
+            The distance of the critical perimeter from the column face in m, the design punching
+            shear stress and the punching shear resistance in N/mm2, with a status showing if the
+            check passes or fails.
         """
         base = self.CombinedFootingAnalysis
         average_depth = np.average([self.dy, self.dx])
@@ -3072,14 +3102,16 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
         Parameters
         ----------
         beta : float, default 0
-            Punching shear stress factor. 0 calculates it from the column moments (Exp. 6.51).
-            Any value of 1 or more is used as given, for example 1.15, 1.4 or 1.5 for internal,
-            edge and corner columns (Figure 6.21N).
+            Punching shear stress factor according to (fig 6.21N). This is used to override the
+            program's calculated punching shear stress factor. If it is left as 0, beta is
+            calculated from the column moments using expression 6.51 of the design code. The value
+            should not be less than 1, e.g 1.15 for internal columns, 1.4 for edge columns and 1.5
+            for corner columns.
 
         Returns
         -------
         float
-            The value passed in.
+            value for punching stress factor
 
         Raises
         ------
@@ -3099,7 +3131,8 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
         Returns
         -------
         dict
-            Dictionary containing calculated result values and a status message.
+            The design punching shear stress and the maximum punching shear resistance in N/mm2,
+            with a status showing if the check passes or fails.
         """
         column_perimeter = 2 * (
             self.CombinedFootingAnalysis.column_1_geometry[0]
@@ -3162,8 +3195,9 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
         Returns
         -------
         dict
-            Calculated punching resistance values and status. Where the footing
-            edge cuts the perimeter, only the part inside the footing is used.
+            The punching shear resistance and the design punching shear stress in N/mm2, with a
+            status showing if the check passes or fails. If the perimeter goes outside the footing,
+            only the part inside the footing is used.
         """
         average_depth = np.average([self.dy, self.dx])
         c1 = self.CombinedFootingAnalysis.column_1_geometry[0]
@@ -3251,8 +3285,9 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
         Returns
         -------
         dict
-            Calculated punching resistance values and status. Where the footing
-            edge cuts the perimeter, only the part inside the footing is used.
+            The punching shear resistance and the design punching shear stress in N/mm2, with a
+            status showing if the check passes or fails. If the perimeter goes outside the footing,
+            only the part inside the footing is used.
         """
         average_depth = 2 * np.average([self.dy, self.dx])
         c1 = self.CombinedFootingAnalysis.column_1_geometry[0]
@@ -3339,7 +3374,8 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
         Returns
         -------
         dict
-            Dictionary containing calculated result values and a status message.
+            The design punching shear stress and the maximum punching shear resistance in N/mm2,
+            with a status showing if the check passes or fails.
         """
         column_perimeter = 2 * (
             self.CombinedFootingAnalysis.column_2_geometry[0]
@@ -3402,8 +3438,9 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
         Returns
         -------
         dict
-            Calculated punching resistance values and status. Where the footing
-            edge cuts the perimeter, only the part inside the footing is used.
+            The punching shear resistance and the design punching shear stress in N/mm2, with a
+            status showing if the check passes or fails. If the perimeter goes outside the footing,
+            only the part inside the footing is used.
         """
         average_depth = np.average([self.dy, self.dx])
         c1 = self.CombinedFootingAnalysis.column_2_geometry[0]
@@ -3490,8 +3527,9 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
         Returns
         -------
         dict
-            Calculated punching resistance values and status. Where the footing
-            edge cuts the perimeter, only the part inside the footing is used.
+            The punching shear resistance and the design punching shear stress in N/mm2, with a
+            status showing if the check passes or fails. If the perimeter goes outside the footing,
+            only the part inside the footing is used.
         """
         average_depth = 2 * np.average([self.dy, self.dx])
         c1 = self.CombinedFootingAnalysis.column_2_geometry[0]
@@ -3573,13 +3611,15 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
 
     def col_1_punching_shear_check_critical(self):
         """
-        Finds the governing control perimeter between 0.25d and 2d of column 1, clause 6.4.4(2).
+        Calculates the punching shear at different distances between 0.25d and 2d from the face of
+        column 1 and returns the most critical one, according to clause 6.4.4(2) of the Eurocode 2.
 
         Returns
         -------
         dict
-            Distance from the column face in m, design stress and resistance in N/mm2, and
-            status.
+            The distance of the critical perimeter from the column face in m, the design punching
+            shear stress and the punching shear resistance in N/mm2, with a status showing if the
+            check passes or fails.
         """
         base = self.CombinedFootingAnalysis
         return self._punching_critical(
@@ -3591,13 +3631,15 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
 
     def col_2_punching_shear_check_critical(self):
         """
-        Finds the governing control perimeter between 0.25d and 2d of column 2, clause 6.4.4(2).
+        Calculates the punching shear at different distances between 0.25d and 2d from the face of
+        column 2 and returns the most critical one, according to clause 6.4.4(2) of the Eurocode 2.
 
         Returns
         -------
         dict
-            Distance from the column face in m, design stress and resistance in N/mm2, and
-            status.
+            The distance of the critical perimeter from the column face in m, the design punching
+            shear stress and the punching shear resistance in N/mm2, with a status showing if the
+            check passes or fails.
         """
         base = self.CombinedFootingAnalysis
         return self._punching_critical(

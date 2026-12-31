@@ -69,9 +69,8 @@ def bending_reinforcement(
     Returns
     -------
     dict
-        ``area_of_steel`` is the required steel area in mm^2;
-        ``compression_status`` is ``None`` when compression reinforcement is
-        not required, or a status message otherwise.
+        Area of steel required in mm2, with a status that shows if compression reinforcement is
+        required. The status is None if it is not required.
 
     Raises
     ------
@@ -173,7 +172,8 @@ def shear_stress_check_1d(d: float, px: float, fck: float):
 
 def column_punching_coefficient_k(column_ratio: float):
     """
-    Interpolates coefficient k for a rectangular loaded area (Table 6.1).
+    Function to interpolate the values of k for rectangular loaded areas from table 6.1 of the
+    Eurocode 2.
 
     Parameters
     ----------
@@ -201,7 +201,7 @@ def column_punching_coefficient_k(column_ratio: float):
 
 def reinforcement_provision(assteel, fy):
     """
-    Select a bar diameter and spacing to provide the required reinforcement area.
+    Function to select the bar diameter and spacing that would provide the area of steel required.
 
     Parameters
     ----------
@@ -213,8 +213,7 @@ def reinforcement_provision(assteel, fy):
     Returns
     -------
     list
-        ``[steel_class, bar_diameter, spacing, provided_area]``. The diameter and
-        spacing are in mm; the provided area is in mm^2/m.
+        The steel class, bar diameter in mm, bar spacing in mm and area of steel provided in mm2/m.
 
     Raises
     ------
@@ -271,19 +270,20 @@ def reinforcement_provision(assteel, fy):
 
 def provided_steel_status(area_provided: float, area_required: float):
     """
-    Compares a user-provided steel area with the required area.
+    Function to check if the area of steel provided by the user is enough for the area of steel
+    required.
 
     Parameters
     ----------
     area_provided : float
-        Steel area chosen by the user in mm2/m.
+        Area of steel provided by the user in mm2/m.
     area_required : float
-        Required steel area in mm2/m.
+        Area of steel required in mm2/m.
 
     Returns
     -------
     str
-        Status message ending in PASS or FAIL.
+        A message that shows if the area of steel provided passes or fails.
     """
     if area_provided >= area_required:
         return f"The area provided of {area_provided:g}mm\u00b2/m meets the required area of {area_required:g}mm\u00b2/m - PASS!!!"
@@ -293,7 +293,8 @@ def provided_steel_status(area_provided: float, area_required: float):
 # Punching shear (BS EN 1992-1-1 cl. 6.4 and UK National Annex).
 def _punching_region(column: tuple, a: float, bounds: tuple):
     """
-    Integrates the region within distance ``a`` of the column, limited to a rectangle.
+    Function to calculate the area around the column up to a distance a from the column face, and
+    the first moments of that area. Any part outside the bounds is not included.
 
     Parameters
     ----------
@@ -330,7 +331,8 @@ def _punching_region(column: tuple, a: float, bounds: tuple):
 
 def punching_area(column: tuple, a: float, bounds: tuple):
     """
-    Calculates the area within distance ``a`` of the column, limited to a rectangle.
+    Function to calculate the area around the column up to a distance a from the column face,
+    including the column itself. Any part outside the bounds is not included.
 
     Parameters
     ----------
@@ -351,7 +353,8 @@ def punching_area(column: tuple, a: float, bounds: tuple):
 
 def _perimeter_segments(column: tuple, a: float, length: float, width: float):
     """
-    Divides the part of the control perimeter inside the footing into short segments.
+    Function to divide the control perimeter into short segments. Only the segments inside the
+    footing are returned.
 
     Parameters
     ----------
@@ -391,7 +394,8 @@ def _perimeter_segments(column: tuple, a: float, length: float, width: float):
 
 def punching_perimeter(column: tuple, a: float, length: float, width: float):
     """
-    Calculates the length of the control perimeter that lies inside the footing.
+    Function to calculate the length of the control perimeter. If the perimeter goes outside the
+    footing, only the part inside the footing is counted.
 
     Parameters
     ----------
@@ -414,10 +418,12 @@ def punching_perimeter(column: tuple, a: float, length: float, width: float):
 
 def punching_perimeter_moduli(column: tuple, a: float, length: float, width: float):
     """
-    Calculates W1 of the control perimeter by integrating Exp. 6.40.
+    Function to calculate W1 of the control perimeter according to expression 6.40 of the Eurocode
+    2.
 
-    Only the part inside the footing is used, about its own centroid. For a complete
-    perimeter this equals Exp. 6.41.
+    Only the part of the perimeter inside the footing is used, and W1 is taken about the centroid of
+    that part. If the whole perimeter is inside the footing, the answer is the same as expression
+    6.41.
 
     Parameters
     ----------
@@ -444,7 +450,8 @@ def punching_perimeter_moduli(column: tuple, a: float, length: float, width: flo
 
 def punching_face_perimeter(column: tuple, length: float, width: float, d: float):
     """
-    Calculates u0 for internal, edge and corner columns, clause 6.4.5(3).
+    Function to calculate the perimeter u0 at the column face according to clause 6.4.5(3) of the
+    Eurocode 2. This covers internal, edge and corner columns.
 
     Parameters
     ----------
@@ -477,9 +484,10 @@ def punching_face_perimeter(column: tuple, length: float, width: float, d: float
 
 def punching_shear_resistance(fck: float, d: float, rho: float):
     """
-    Calculates the punching shear resistances.
+    Function to calculate the punching shear resistance according to eurocode 2.
 
-    At distance a from the column the resistance is vRd,c * 2d / a (Exp. 6.50).
+    The resistance at a distance a from the column face is vRd,c * 2d / a, according to expression
+    6.50.
 
     Parameters
     ----------
@@ -494,8 +502,8 @@ def punching_shear_resistance(fck: float, d: float, rho: float):
     Returns
     -------
     list of float
-        Maximum resistance at the column face, vRd,c, and the enhanced value at 1d, in
-        N/mm2.
+        The maximum punching shear resistance at the column face, the design punching shear
+        resistance vRd,c, and the punching shear resistance at 1d, all in N/mm2.
     """
     fck = min(fck, 50)  # UK NA to 3.1.2(2)P
     vrd_max = 0.5 * 0.6 * (1 - fck / 250) * 0.85 * fck / 1.5
@@ -520,13 +528,13 @@ def punching_shear_stress(
     moduli: tuple = None,
 ):
     """
-    Design punching shear stress on a control perimeter.
+    Function to calculate the design punching shear stress on a control perimeter.
 
     Parameters
     ----------
     shear_force : float
-        Reduced design shear force in kN, i.e. net of soil pressure or pile
-        reactions within the perimeter.
+        Design shear force in kN. The upward soil force or pile reactions inside the perimeter
+        should already be removed from it.
     perimeter : float
         Length of the control perimeter in m.
     d : float
@@ -538,20 +546,21 @@ def punching_shear_stress(
     column_width : float
         Column size in the y direction in m.
     moment_xdir : float, default 0
-        Design column moment in kNm giving eccentricity in x.
+        Design column moment in the x direction in kNm.
     moment_ydir : float, default 0
-        Design column moment in kNm giving eccentricity in y.
+        Design column moment in the y direction in kNm.
     beta : float, default 0
-        Fixed factor. 0 calculates it from Exp. 6.51, adding both axes linearly.
+        Punching shear stress factor. If it is left as 0, it is calculated using expression 6.51,
+        and the effect of the moments in the two directions are added together.
     moduli : tuple, optional
-        W1 in m^2 for eccentricity in x and y, from ``punching_perimeter_moduli``.
-        Needed when the slab edge cuts the perimeter. When omitted, Exp. 6.41
-        for a complete perimeter is used.
+        W1 in m2 for the x and y directions, gotten from punching_perimeter_moduli. This should be
+        given if part of the perimeter is outside the footing. If it is not given, expression 6.41
+        is used, which is for a complete perimeter.
 
     Returns
     -------
     tuple
-        (stress in N/mm^2, beta used)
+        The design punching shear stress in N/mm2 and the value of beta used.
     """
     if perimeter <= 0 or shear_force <= 0:
         return 0.0, 1.0
@@ -584,9 +593,11 @@ def soil_pressure_relief(
     self_weight: float,
 ):
     """
-    Calculates the net upward soil force within a footing control perimeter.
+    Function to calculate the upward force from the soil inside the control perimeter. This force
+    reduces the punching shear force on the footing.
 
-    The pressure varies linearly (BS EN 1997-1 clause 6.8), as for bending and shear.
+    The assumption here is that the soil pressure varies linearly under the footing (BS EN 1997-1
+    clause 6.8), which is the same assumption used for the bending moment and shear force.
 
     Parameters
     ----------
@@ -610,7 +621,7 @@ def soil_pressure_relief(
     Returns
     -------
     float
-        Net upward force in kN, not less than zero.
+        The upward soil force in kN. This is never less than zero.
 
     Raises
     ------

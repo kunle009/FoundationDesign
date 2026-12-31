@@ -70,7 +70,8 @@ class PadFoundation:
     foundation_loads(foundation_thickness=300, soil_depth_abv_foundation=500, soil_unit_weight=18, concrete_unit_weight=24)
         Calculates the total load on the foundation due to surcharge loads and self weight of the pad base itself.
     column_axial_loads(permanent_axial_load=0, imposed_axial_load=0, wind_axial_load=0)
-        Accepts permanent, imposed, and wind axial loads applied to the foundation.
+        Accepts the column axial loads the foundation is being subjected to, in form of permanent,
+        imposed and wind axial loads.
     column_horizontal_loads_xdir(permanent_horizontal_load_xdir=0, imposed_horizontal_load_xdir=0, wind_horizontal_load_xdir=0)
         Accepts the column horizontal loads along the X direction. This comprises of permanent,imposed and wind horizontal loads.
     column_horizontal_loads_ydir(permanent_horizontal_load_ydir=0, imposed_horizontal_load_ydir=0, wind_horizontal_load_ydir=0)
@@ -162,12 +163,12 @@ class PadFoundation:
             The position of the column along the length of the foundation in the x axis. This is used to model eccentric foundations
             i.e a situation where the column is not placed centrally on the foundation. If the column is at the centre of the
             foundation then this value should be equal to the foundation length divided by two. Else the distance should be specified.
-            (default unit mm). The full column footprint must remain within the foundation.
+            (default unit mm). The whole column must be on the foundation.
         col_pos_ydir : float
             The position of the column along the width of the foundation in the y axis. This is used to model eccentric foundations
             i.e a situation where the column is not placed centrally on the foundation. If the column is at the centre of the
             foundation then this value should be equal to the foundation width divided by two. Else the distance should be specified.
-            (default unit mm). The full column footprint must remain within the foundation.
+            (default unit mm). The whole column must be on the foundation.
         soil_bearing_capacity : float, default 150
             Represents the presumed bearing capacity of the foundation.(default unit kN/m2) The assumption here is
             that previous geotechnical calculations must have been done to ascertain the soil bearing capacity.
@@ -234,17 +235,18 @@ class PadFoundation:
 
     def plot_geometry(self, show_plot=True):
         """
-        Plots the footing and column footprint.
+        Plots the geometry of the foundation, showing the column position relative to the pad base.
 
         Parameters
         ----------
         show_plot : bool, default True
-            If True the figure is displayed, otherwise it is returned.
+            If True, the plot is shown. If False, the plot is returned instead, so that it can be
+            edited or saved.
 
         Returns
         -------
         plotly.graph_objs.Figure or None
-            The figure when ``show_plot`` is False, otherwise None.
+            The plot, if show_plot is set to False.
         """
         fig = plan_plot(
             "Footing plan",
@@ -273,7 +275,8 @@ class PadFoundation:
         concrete_unit_weight: float = 24,
     ):
         """
-        Calculates the foundation and soil surcharge load intensities per unit area.
+        Calculates the foundation self weight, which includes the weight of the soil above the
+        foundation (surcharge load) and also the self weight of the concrete base.
 
         Parameters
         ----------
@@ -284,15 +287,14 @@ class PadFoundation:
             foundation own loads.(default unit mm). The default value is 500mm, If this value should not be included in the
             calculations, then this parameter should be explicitly set to zero
         soil_unit_weight : float, default 18
-            Soil unit weight in kN/m^3. The default value is 18 kN/m^3.
+            The unit weight of the soil. The default value is 18kN/m^3. (default unit kN/m^3).
         concrete_unit_weight : float, default 24
-            Concrete unit weight in kN/m^3. The default value is 24 kN/m^3.
+            The unit weight of the concrete. The default value is 24kN/m^3. (default unit kN/m^3).
 
         Returns
         -------
         list of float
-            Two load intensities in kN/m^2: concrete self-weight intensity first,
-            followed by the soil surcharge intensity.
+            The foundation self weight and the soil weight in kN/m2.
         """
         assert_nonnegative_finite_number(foundation_thickness, "foundation_thickness")
         assert_nonnegative_finite_number(
@@ -319,7 +321,8 @@ class PadFoundation:
         self, permanent_axial_load=0, imposed_axial_load=0, wind_axial_load=0
     ):
         """
-        Accepts the permanent, imposed, and wind axial loads applied to the column.
+        Accepts the column axial loads the foundation is being subjected to, in form of permanent,
+        imposed and wind axial loads.
 
         Parameters
         ----------
@@ -634,8 +637,8 @@ class PadFoundation:
         """
         Calculates the minimum area of base required.
 
-        The smallest square base, in 50mm steps, that keeps the pressure within the soil bearing
-        capacity without uplift is used.
+        This is done by increasing the size of a square base in steps of 50mm until the pressure is
+        within the soil bearing capacity and there is no uplift.
 
         Returns
         -------
@@ -811,7 +814,8 @@ class PadFoundation:
         Returns
         -------
         dict
-            Dictionary containing calculated result values and a status message.
+            The minimum and maximum pressure on the foundation, with a status showing if the bearing
+            capacity is exceeded or not.
         """
         minimum_pad_pressure = min(self.pad_base_pressures_sls())
         maximum_pad_pressure = max(self.pad_base_pressures_sls())
@@ -834,12 +838,13 @@ class PadFoundation:
         Parameters
         ----------
         show_plot : bool, default True
-            If True the figure is displayed, otherwise it is returned.
+            If True, the plot is shown. If False, the plot is returned instead, so that it can be
+            edited or saved.
 
         Returns
         -------
         plotly.graph_objs.Figure or None
-            The figure when ``show_plot`` is False, otherwise None.
+            The plot, if show_plot is set to False.
         """
         fig = plan_plot(
             "Base pressure at SLS",
@@ -1270,7 +1275,8 @@ class padFoundationDesign(PadFoundation):
     punching_shear_check_1d()
         Calculates the punching shear at a distance 1d from the column face and checks its adequacy
     punching_shear_check_critical()
-        Finds the governing control perimeter between 0.25d and 2d from the column face
+        Checks the punching shear between 0.25d and 2d from the column face and returns the most
+        critical one
     punching_shear_check_2d()
         Calculates the punching shear at a distance 2d from the column face and checks its adequacy
     """
@@ -1287,12 +1293,12 @@ class padFoundationDesign(PadFoundation):
         bar_diameterY: int = 16,
     ):
         """
-        Auxiliary class that initializes a pad foundation design.
+        Auxiliary class that initializes pad foundation object for design
 
         Parameters
         ----------
         PadFoundation : PadFoundation
-            An initialized pad foundation analysis object.
+            The pad foundation that has been analysed and is to be designed.
         fck : float, default 25
             Characteristic compressive cylinder strength in N/mm2. Accepted range of values [16,20,25,30,32,35,37,40,45,55]
         fyk : float, default 460
@@ -1412,17 +1418,18 @@ class padFoundationDesign(PadFoundation):
 
     def __analysed_beam(self, direction):
         """
-        Returns the analysed beam model, solving it again only when the footing changes.
+        Analyses the beam model of the foundation and returns it. The analysis is only repeated if
+        the footing has changed, this helps to save time.
 
         Parameters
         ----------
         direction : str
-            Direction of the beam model, "X" or "Y".
+            The direction to be analysed, "X" or "Y".
 
         Returns
         -------
         Beam
-            Analysed beam object of the IndeterminateBeam package.
+            The analysed beam, wrapped around the beam class of the IndeterminateBeam package.
         """
         base = self.PadFoundation
         state = (
@@ -1449,12 +1456,13 @@ class padFoundationDesign(PadFoundation):
         Parameters
         ----------
         show_plot : bool, default True
-            If True the figure is displayed, otherwise it is returned.
+            If True, the plot is shown. If False, the plot is returned instead, so that it can be
+            edited or saved.
 
         Returns
         -------
         plotly.graph_objs.Figure or None
-            The figure when ``show_plot`` is False, otherwise None.
+            The plot, if show_plot is set to False.
         """
         centre = self.PadFoundation.col_pos_xdir
         half = self.PadFoundation.column_length / 2
@@ -1478,12 +1486,13 @@ class padFoundationDesign(PadFoundation):
         Parameters
         ----------
         show_plot : bool, default True
-            If True the figure is displayed, otherwise it is returned.
+            If True, the plot is shown. If False, the plot is returned instead, so that it can be
+            edited or saved.
 
         Returns
         -------
         plotly.graph_objs.Figure or None
-            The figure when ``show_plot`` is False, otherwise None.
+            The plot, if show_plot is set to False.
         """
         centre = self.PadFoundation.col_pos_ydir
         half = self.PadFoundation.column_width / 2
@@ -1505,12 +1514,13 @@ class padFoundationDesign(PadFoundation):
         Parameters
         ----------
         show_plot : bool, default True
-            If True the figure is displayed, otherwise it is returned.
+            If True, the plot is shown. If False, the plot is returned instead, so that it can be
+            edited or saved.
 
         Returns
         -------
         plotly.graph_objs.Figure or None
-            The figure when ``show_plot`` is False, otherwise None.
+            The plot, if show_plot is set to False.
         """
         foundation = self.__loading_diagrams_X_dir()
         foundation.analyse()
@@ -1541,12 +1551,13 @@ class padFoundationDesign(PadFoundation):
         Parameters
         ----------
         show_plot : bool, default True
-            If True the figure is displayed, otherwise it is returned.
+            If True, the plot is shown. If False, the plot is returned instead, so that it can be
+            edited or saved.
 
         Returns
         -------
         plotly.graph_objs.Figure or None
-            The figure when ``show_plot`` is False, otherwise None.
+            The plot, if show_plot is set to False.
         """
         foundation = self.__loading_diagrams_Y_dir()
         foundation.analyse()
@@ -1578,12 +1589,13 @@ class padFoundationDesign(PadFoundation):
         Parameters
         ----------
         show_plot : bool, default True
-            If True the figure is displayed, otherwise it is returned.
+            If True, the plot is shown. If False, the plot is returned instead, so that it can be
+            edited or saved.
 
         Returns
         -------
         plotly.graph_objs.Figure or None
-            The figure when ``show_plot`` is False, otherwise None.
+            The plot, if show_plot is set to False.
         """
         foundation = self.__loading_diagrams_X_dir()
         foundation.analyse()
@@ -1612,12 +1624,13 @@ class padFoundationDesign(PadFoundation):
         Parameters
         ----------
         show_plot : bool, default True
-            If True the figure is displayed, otherwise it is returned.
+            If True, the plot is shown. If False, the plot is returned instead, so that it can be
+            edited or saved.
 
         Returns
         -------
         plotly.graph_objs.Figure or None
-            The figure when ``show_plot`` is False, otherwise None.
+            The plot, if show_plot is set to False.
         """
         foundation = self.__loading_diagrams_Y_dir()
         foundation.analyse()
@@ -1729,7 +1742,8 @@ class padFoundationDesign(PadFoundation):
         Returns
         -------
         dict
-            Required reinforcement area per metre and compression-reinforcement status.
+            Area of steel required in the x direction (default unit mm2/m), with a status that shows
+            if compression reinforcement is required.
         """
         Med = self.get_design_moment_X()
         area_of_steel_required_calc = bending_reinforcement(
@@ -1759,8 +1773,7 @@ class padFoundationDesign(PadFoundation):
         Returns
         -------
         list
-            Values from ``reinforcement_provision`` in this order: steel class,
-            bar diameter, spacing, and provided steel area.
+            Reinforcement provision: steel class, steel diameter, spacing and area provided.
         """
         # In developing the web front end version of this code there would be a combobox that includes the bar diameters and equivalent reinforcement
         # spacing this would give power to the user to enable the user chose the steel that he founds appropriate tp satisfy the reinforcement requirement
@@ -1778,13 +1791,15 @@ class padFoundationDesign(PadFoundation):
         Parameters
         ----------
         area_of_steel_provided : float, optional
-            Steel area chosen by the user in mm2/m. It is checked against the required area and
-            used in the shear checks. By default bars are selected automatically.
+            Area of steel the user wants to provide (default unit mm2/m). This is checked against
+            the area of steel required and it is also used for the shear checks. If it is not given,
+            the bars are selected automatically.
 
         Returns
         -------
         dict
-            Dictionary containing calculated result values and a status message.
+            The steel class, bar diameter, bar spacing and area provided, with a status showing if
+            the area provided is enough.
         """
         # In developing the web front end version of this code there would be a combobox that includes the bar diameters and equivalent reinforcement
         # spacing, this would give power to the user to enable the user chose the steel that he founds appropriate tp satisfy the reinforcement requirement,
@@ -1826,7 +1841,8 @@ class padFoundationDesign(PadFoundation):
         Returns
         -------
         dict
-            Required reinforcement area per metre and compression-reinforcement status.
+            Area of steel required in the y direction (default unit mm2/m), with a status that shows
+            if compression reinforcement is required.
         """
         Med = self.get_design_moment_Y()
 
@@ -1860,8 +1876,7 @@ class padFoundationDesign(PadFoundation):
         Returns
         -------
         list
-            Values from ``reinforcement_provision`` in this order: steel class,
-            bar diameter, spacing, and provided steel area.
+            Reinforcement provision: steel class, steel diameter, spacing and area provided.
         """
         # In developing the web front end version of this code there would be a combobox that includes the bar diameters and equivalent reinforcement
         # spacing this would give power to the user to enable the user chose the steel that he founds appropriate tp satisfy the reinforcement requirement
@@ -1879,13 +1894,15 @@ class padFoundationDesign(PadFoundation):
         Parameters
         ----------
         area_of_steel_provided : float, optional
-            Steel area chosen by the user in mm2/m. It is checked against the required area and
-            used in the shear checks. By default bars are selected automatically.
+            Area of steel the user wants to provide (default unit mm2/m). This is checked against
+            the area of steel required and it is also used for the shear checks. If it is not given,
+            the bars are selected automatically.
 
         Returns
         -------
         dict
-            Dictionary containing calculated result values and a status message.
+            The steel class, bar diameter, bar spacing and area provided, with a status showing if
+            the area provided is enough.
         """
         # In developing the web front end version of this code there would be a combobox that includes the bar diameters and equivalent reinforcement
         # spacing this would give power to the user to enable the user chose the steel that he founds appropriate tp satisfy the reinforcement requirement
@@ -1925,7 +1942,8 @@ class padFoundationDesign(PadFoundation):
         Returns
         -------
         dict
-            Dictionary containing calculated result values and a status message.
+            The design shear resistance, with a status that compares it with the design shear force
+            for the x direction.
         """
         design_shear_force = self.get_design_shear_force_X()
         px = round(
@@ -1950,7 +1968,8 @@ class padFoundationDesign(PadFoundation):
         Returns
         -------
         dict
-            Dictionary containing calculated result values and a status message.
+            The design shear resistance, with a status that compares it with the design shear force
+            for the y direction.
         """
         design_shear_force = self.get_design_shear_force_Y()
         py = round(
@@ -1975,8 +1994,9 @@ class padFoundationDesign(PadFoundation):
         Returns
         -------
         list of float
-            Punching shear resistance values in N/mm^2, ordered as maximum
-            resistance, basic design resistance, and resistance at 1d.
+            The maximum punching shear resistance according to cl.6.4.5(3), the design punching
+            shear resistance according to exp.6.47 and the design punching shear resistance at 1d
+            according to exp.6.50 of the Eurocode 2, all in N/mm2.
         """
         average_depth = np.average([self.dy, self.dx])
         px = round(
@@ -1991,12 +2011,12 @@ class padFoundationDesign(PadFoundation):
 
     def _column_outline(self):
         """
-        Returns the column faces in footing coordinates.
+        Calculates the position of the four faces of the column on the foundation.
 
         Returns
         -------
         tuple of float
-            Column faces (x1, x2, y1, y2) in m.
+            The left, right, bottom and top face of the column (x1, x2, y1, y2) in m.
         """
         pad = self.PadFoundation
         return (
@@ -2008,7 +2028,8 @@ class padFoundationDesign(PadFoundation):
 
     def _perimeter_moduli(self, a):
         """
-        Calculates W1 of the control perimeter.
+        Calculates W1 of the control perimeter. This is used to estimate how much the column moments
+        increase the punching shear stress.
 
         Parameters
         ----------
@@ -2027,7 +2048,8 @@ class padFoundationDesign(PadFoundation):
 
     def _soil_relief(self, a):
         """
-        Calculates the net soil force within the control perimeter.
+        Calculates the upward force from the soil inside the control perimeter. This force reduces
+        the punching shear force on the foundation.
 
         Parameters
         ----------
@@ -2037,7 +2059,7 @@ class padFoundationDesign(PadFoundation):
         Returns
         -------
         float
-            Net upward soil force in kN.
+            The upward soil force in kN.
         """
         pad = self.PadFoundation
         return soil_pressure_relief(
@@ -2062,14 +2084,16 @@ class padFoundationDesign(PadFoundation):
         Parameters
         ----------
         beta : float, default 0
-            Punching shear stress factor. 0 calculates it from the column moments (Exp. 6.51).
-            Any value of 1 or more is used as given, for example 1.15, 1.4 or 1.5 for internal,
-            edge and corner columns (Figure 6.21N).
+            Punching shear stress factor according to (fig 6.21N). This is used to override the
+            program's calculated punching shear stress factor. If it is left as 0, beta is
+            calculated from the column moments using expression 6.51 of the design code. The value
+            should not be less than 1, e.g 1.15 for internal columns, 1.4 for edge columns and 1.5
+            for corner columns.
 
         Returns
         -------
         float
-            The value passed in.
+            value for punching stress factor
 
         Raises
         ------
@@ -2089,7 +2113,8 @@ class padFoundationDesign(PadFoundation):
         Returns
         -------
         dict
-            Dictionary containing calculated result values and a status message.
+            The design punching shear stress and the maximum punching shear resistance in N/mm2,
+            with a status showing if the check passes or fails.
         """
         column_perimeter = 2 * (
             self.PadFoundation.column_length + self.PadFoundation.column_width
@@ -2143,7 +2168,8 @@ class padFoundationDesign(PadFoundation):
         Returns
         -------
         dict
-            Dictionary containing calculated result values and a status message.
+            The punching shear resistance and the design punching shear stress in N/mm2, with a
+            status showing if the check passes or fails.
         """
         c1 = self.PadFoundation.column_length
         c2 = self.PadFoundation.column_width
@@ -2228,7 +2254,8 @@ class padFoundationDesign(PadFoundation):
         Returns
         -------
         dict
-            Dictionary containing calculated result values and a status message.
+            The punching shear resistance and the design punching shear stress in N/mm2, with a
+            status showing if the check passes or fails.
         """
         c1 = self.PadFoundation.column_length
         c2 = self.PadFoundation.column_width
@@ -2308,13 +2335,15 @@ class padFoundationDesign(PadFoundation):
 
     def punching_shear_check_critical(self):
         """
-        Finds the governing control perimeter between 0.25d and 2d, clause 6.4.4(2).
+        Calculates the punching shear at different distances between 0.25d and 2d from the column
+        face and returns the most critical one, according to clause 6.4.4(2) of the Eurocode 2.
 
         Returns
         -------
         dict
-            Distance from the column face in m, design stress and resistance in N/mm2, and
-            status.
+            The distance of the critical perimeter from the column face in m, the design punching
+            shear stress and the punching shear resistance in N/mm2, with a status showing if the
+            check passes or fails.
         """
         pad = self.PadFoundation
         average_depth = np.average([self.dy, self.dx])
@@ -2376,8 +2405,9 @@ class padFoundationDesign(PadFoundation):
         Returns
         -------
         dict
-            Calculated friction angle, sliding resistance, horizontal force, and
-            a status message. Forces are in kN.
+            The friction angle, the allowable sliding resistance of the foundation and the actual
+            horizontal load acting on the foundation in kN, with a status showing if the check
+            passes or fails.
         """
         force_x_direction = (
             self.PadFoundation.uls_strength_factor_permanent

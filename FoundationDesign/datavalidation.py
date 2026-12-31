@@ -5,7 +5,7 @@ import math
 
 def assert_positive_number(n, name):
     """
-    Assert that an input is a finite, nonnegative number.
+    Assert that an input is a positive number. Zero is also accepted.
 
     Parameters
     ----------
@@ -26,7 +26,7 @@ def assert_positive_number(n, name):
 
 def assert_strictly_positive_number(n, name):
     """
-    Assert that an input is finite and strictly greater than zero.
+    Assert that an input is a strictly positive number. Zero is not accepted.
 
     Parameters
     ----------
@@ -71,7 +71,7 @@ def assert_number(n, name):
 
 def assert_nonnegative_finite_number(n, name):
     """
-    Assert that an input is a finite number greater than or equal to zero.
+    Assert that an input is not a negative number. Zero is accepted.
 
     Parameters
     ----------
@@ -100,7 +100,8 @@ def validate_column_footprint(
     other_column_geometry=None,
 ):
     """
-    Validate column extents and, when supplied, a positive gap to another column.
+    Assert that the whole column is on the foundation. If there is another column, it also checks
+    that the two columns do not touch each other.
 
     Parameters
     ----------
@@ -153,7 +154,7 @@ def validate_column_footprint(
 
 def assert_length(l, num, name):
     """
-    Assert that a sequence has the specified length.
+    Assert that a tuple or list is of a specific length.
 
     Parameters
     ----------
@@ -175,7 +176,7 @@ def assert_length(l, num, name):
 
 def assert_list_contents(l, content, name):
     """
-    Assert that every item in a sequence belongs to the allowed values.
+    Assert that a tuple or list contains only specific items.
 
     Parameters
     ----------
@@ -229,7 +230,7 @@ def assert_contents(var, content, name):
 
 def assert_input_limit(l, num, name):
     """
-    Assert that a numeric value is greater than or equal to a minimum.
+    Assert that an input is not less than the minimum value.
 
     Parameters
     ----------
@@ -251,7 +252,7 @@ def assert_input_limit(l, num, name):
 
 def assert_maximum_input_limit(l, num, name):
     """
-    Assert that a numeric value is less than or equal to a maximum.
+    Assert that an input is not more than the maximum value.
 
     Parameters
     ----------
