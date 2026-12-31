@@ -5,6 +5,8 @@
 - Added pile cap analysis and design by bending theory: `PileCapAnalysis`,
   `PileCapDesign` and `ColumnLoad`. Checks cover pile loads, bending, one-way shear,
   column and pile punching, and corner pile shear.
+- Pile cap plots use the same style as pads and combined footings. The layout shows the
+  numbered piles, and the loading diagram shows the reaction of each row of piles.
 
 ## 0.2.1 - 2026-12-31
 

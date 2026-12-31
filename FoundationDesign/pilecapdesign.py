@@ -10,7 +10,6 @@ import math
 from dataclasses import dataclass, replace
 from collections.abc import Sequence
 
-import plotly.graph_objects as go
 from indeterminatebeam import Beam, DistributedLoadV, PointLoad, PointTorque, Support
 
 from FoundationDesign.concretedesignfunc import (
@@ -32,6 +31,7 @@ from FoundationDesign.datavalidation import (
     assert_number,
     assert_strictly_positive_number,
 )
+from foundation_utils.plot_style import loading_plot, plan_plot, style_plot
 
 PILE_COUNTS = (2, 4, 5, 6, 7, 8, 9, 10)
 
@@ -834,7 +834,7 @@ class PileCapAnalysis:
         length, width = self.foundation_length, self.foundation_width
         return (length, width, piles, columns) if along_x else (width, length, piles, columns)
 
-    def _beam(self, axis):
+    def _beam(self, axis, include_piles=True):
         """
         Builds the beam model for the full width of the cap in one direction.
 
@@ -842,11 +842,14 @@ class PileCapAnalysis:
         ----------
         axis : str
             Direction, "X" or "Y".
+        include_piles : bool, default True
+            If False the pile reactions are left out and the beam is not analysed, for
+            the loading diagram.
 
         Returns
         -------
         Beam
-            Analysed beam object of the IndeterminateBeam package.
+            Beam object of the IndeterminateBeam package.
         """
         factors = self._uls_factors()
         length, width, piles, columns = self._axis_data(axis, factors)
@@ -854,7 +857,9 @@ class PileCapAnalysis:
         # Column loads and pile reactions are in equilibrium, so this single support
         # only holds the model and carries no load.
         beam.add_supports(Support(columns[0][0], (1, 1, 1)))
-        loads = [PointLoad(-load * 1000, x, angle=-90) for x, load in piles if load]
+        loads = []
+        if include_piles:
+            loads += [PointLoad(-load * 1000, x, angle=-90) for x, load in piles if load]
         for x, _, load, moment in columns:
             if load:
                 loads.append(PointLoad(load * 1000, x, angle=-90))
@@ -865,7 +870,8 @@ class PileCapAnalysis:
             loads.append(DistributedLoadV(-udl * 1000, span=(0, length)))
         if loads:
             beam.add_loads(*loads)
-        beam.analyse()
+        if include_piles:
+            beam.analyse()
         return beam
 
     def get_design_moment(self, axis: str):
@@ -964,54 +970,24 @@ class PileCapAnalysis:
             The figure when ``show_plot`` is False, otherwise None.
         """
         self._validate_analysis_setup()
-        length, width = self.foundation_length, self.foundation_width
-        fig = go.Figure()
-        fig.add_trace(
-            go.Scatter(
-                x=[0, length, length, 0, 0],
-                y=[0, 0, width, width, 0],
-                name="PILE CAP",
-                mode="lines",
-                line=dict(color="red", width=3),
-            )
-        )
-        for i, column in enumerate(self.columns, start=1):
-            x, y = column.x / 1000, column.y / 1000
-            cx, cy = column.length / 2000, column.width / 2000
-            fig.add_trace(
-                go.Scatter(
-                    x=[x - cx, x + cx, x + cx, x - cx, x - cx],
-                    y=[y - cy, y - cy, y + cy, y + cy, y - cy],
-                    name=f"COLUMN {i}",
-                    mode="lines",
-                    line=dict(color="green", width=1.5),
+        fig = plan_plot(
+            "Pile cap plan",
+            self.foundation_length,
+            self.foundation_width,
+            [
+                (
+                    f"Column {number}" if len(self.columns) > 1 else "Column",
+                    column.x / 1000,
+                    column.y / 1000,
+                    column.length / 1000,
+                    column.width / 1000,
                 )
-            )
-        radius = self.pile_diameter / 2000
-        for x, y in self.pile_positions:
-            fig.add_shape(
-                type="circle",
-                x0=x - radius,
-                x1=x + radius,
-                y0=y - radius,
-                y1=y + radius,
-                line=dict(color="blue", dash="dash"),
-            )
-        fig.add_trace(
-            go.Scatter(
-                x=[x for x, _ in self.pile_positions],
-                y=[y for _, y in self.pile_positions],
-                name="PILES",
-                mode="markers+text",
-                text=[str(i + 1) for i in range(len(self.pile_positions))],
-                textposition="top center",
-                marker=dict(color="blue", symbol="cross"),
-            )
+                for number, column in enumerate(self.columns, start=1)
+            ],
+            piles=self.pile_positions,
+            pile_diameter=self.pile_diameter / 1000,
+            member="pile cap",
         )
-        fig.update_layout(
-            title_text="PILE CAP PLAN", width=600, height=500, showlegend=True
-        )
-        fig.update_yaxes(scaleanchor="x")
         if not show_plot:
             return fig
         fig.show()
@@ -1019,6 +995,10 @@ class PileCapAnalysis:
     def _plot(self, axis, title, show_plot):
         """
         Plots one diagram of the beam model, with values marked at the column faces.
+
+        The values are for the piles in their intended positions with all loads at ULS. The
+        design moment and shear also allow for the pile tolerance and the critical shear
+        plane, so they can differ from the marked values.
 
         Parameters
         ----------
@@ -1035,18 +1015,32 @@ class PileCapAnalysis:
             Figure if ``show_plot`` is false.
         """
         axis = str(axis).upper()
-        beam = self._beam(axis)
-        length, _, _, columns = self._axis_data(axis, self._uls_factors())
-        faces = [x + side * size / 2 for x, size, _, _ in columns for side in (-1, 1)]
-        beam.add_query_points(*[min(max(x, 0), length) for x in faces])
+        length, _, piles, columns = self._axis_data(axis, self._uls_factors())
+        # columns on the same line share their faces
+        faces = sorted({(x - size / 2, x + size / 2) for x, size, _, _ in columns})
+        heading = f"{title.capitalize()}, {axis} direction"
         if title == "loading":
-            fig = beam.plot_beam_diagram()
-        elif title == "bending moment":
-            fig = beam.plot_bending_moment(reverse_y=True)
+            fig = loading_plot(
+                self._beam(axis, include_piles=False),
+                heading,
+                length,
+                columns=faces,
+                piles=piles,
+                member="pile cap",
+            )
         else:
-            fig = beam.plot_shear_force()
-        fig.layout.title.text = f"Pile cap {title} ({axis} direction)"
-        fig.layout.xaxis.title.text = f"Pile cap {axis} position (m)"
+            beam = self._beam(axis)
+            sections = sorted({x for pair in faces for x in pair if 0 < x < length})
+            beam.add_query_points(*sections)
+            moment = title == "bending moment"
+            fig = style_plot(
+                beam.plot_bending_moment() if moment else beam.plot_shear_force(),
+                heading,
+                "kN.m" if moment else "kN",
+                columns=faces,
+                below=moment,
+                member="pile cap",
+            )
         if not show_plot:
             return fig
         fig.show()

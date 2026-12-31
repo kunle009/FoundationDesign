@@ -184,10 +184,10 @@ class PileCapAnalysisTests(unittest.TestCase):
     def test_vertical_column_load_is_carried_by_pile_supports(self):
         analysis = configured_analysis(
             1900, 700, [(350, 350), (1550, 350)],
-            [ColumnLoad(950, 350, permanent=904, imposed=465)],
+            [ColumnLoad(950, 350, permanent=800, imposed=400)],
             foundation_thickness=1000, concrete_unit_weight=25,
         )
-        expected = 1.35 * 904 + 1.5 * 465 + 1.35 * 1.9 * 0.7 * 1.0 * 25
+        expected = 1.35 * 800 + 1.5 * 400 + 1.35 * 1.9 * 0.7 * 1.0 * 25
         self.assertAlmostEqual(sum(PileCapDesign(analysis).pile_axial_loads_uls()), expected, places=2)
         self.assertGreater(analysis.get_design_shear_force_X(), 0)
 
@@ -212,7 +212,7 @@ class PileCapAnalysisTests(unittest.TestCase):
     def test_two_pile_line_allows_axial_reactions_without_unresisted_moment(self):
         analysis = configured_analysis(
             1900, 700, [(350, 350), (1550, 350)],
-            [ColumnLoad(950, 350, permanent=904, imposed=465)],
+            [ColumnLoad(950, 350, permanent=800, imposed=400)],
             foundation_thickness=1000,
         )
         reactions = PileCapDesign(analysis).pile_axial_loads_uls()
@@ -426,3 +426,50 @@ def test_every_check_runs_for_every_layout(count):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+@pytest.mark.parametrize("count", (2, 4, 5, 6, 7, 8, 9, 10))
+def test_layout_and_loading_plots_show_every_pile(count):
+    layout = PileCapAnalysis.standard_layout(count, 450, 3)
+    length, width = layout["foundation_length"], layout["foundation_width"]
+    cap = PileCapAnalysis(length, width)
+    cap.set_pile_positions(layout["pile_positions"], 450, 75)
+    cap.foundation_loads(1100, 25)
+    cap.add_column_geometry(length / 2, width / 2, 500, 500)
+    cap.column_axial_loads(200 * count, 100 * count)
+    plan = cap.plot_geometry(show_plot=False)
+    circles = [shape for shape in plan.layout.shapes if shape.type == "circle"]
+    centres = [((c.x0 + c.x1) * 500, (c.y0 + c.y1) * 500) for c in circles]
+    assert len(centres) == count
+    for centre, position in zip(centres, layout["pile_positions"]):
+        assert centre == pytest.approx(position)
+    total = 1.35 * (200 * count + 1.1 * 25 * length * width / 1e6) + 1.5 * 100 * count
+    for loading in (cap.plot_pilecap_loading_X, cap.plot_pilecap_loading_Y):
+        fig = loading(show_plot=False)
+        assert fig.layout.font.family == plan.layout.font.family == "Arial"
+        labels = [n.text for n in fig.layout.annotations if n.text and "pile" in n.text]
+        reactions = [float(text.split(" kN")[0].replace("<b>", "")) for text in labels]
+        piles = [int(text.split("<br>")[1].split()[0]) for text in labels]
+        assert sum(piles) == count
+        assert sum(reactions) == pytest.approx(total, abs=0.3)
+
+
+@pytest.mark.parametrize("axis", ("X", "Y"))
+def test_force_plots_use_the_library_style_and_mark_the_column_faces(four_piles, axis):
+    along_x = axis == "X"
+    load = MOMENT_LOAD if along_x else 0
+    pile = 1.35 * (PERMANENT / 4 + load) + 1.5 * IMPOSED / 4
+    moment = getattr(four_piles, f"plot_bending_moment_{axis}")(show_plot=False)
+    shear = getattr(four_piles, f"plot_shear_force_{axis}")(show_plot=False)
+    # hand calculation at the right column face, 0.8 m from the edge of the cap
+    face = 2 * pile * (0.675 - 0.25) - PRESSURE * 2.1 * 0.8**2 / 2
+    marks = {round(note.x, 3): note for note in moment.layout.annotations}
+    assert marks[1.3].y == pytest.approx(face, abs=0.001)
+    assert " kN.m</b>" in marks[1.3].text
+    marks = {round(note.x, 3): note for note in shear.layout.annotations}
+    assert -marks[1.3].y == pytest.approx(2 * pile - PRESSURE * 2.1 * 0.8, abs=0.001)
+    assert " kN</b>" in marks[1.3].text
+    for fig in (moment, shear):
+        assert fig.layout.font.family == "Arial"
+        shaded = [shape for shape in fig.layout.shapes if shape.type == "rect"]
+        assert [(s.x0, s.x1) for s in shaded] == [pytest.approx((0.8, 1.3))]

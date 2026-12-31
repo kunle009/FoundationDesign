@@ -14,8 +14,8 @@ The [FoundationCalcs](https://foundationcalcs.com) web app is available in beta,
 ---
 
 FoundationDesign is an open-source Python package for analysing and designing
-foundations using Eurocode 2. It currently supports pad and combined footing
-foundations.
+foundations using Eurocode 2. It currently supports pad foundations, combined
+footings and pile caps.
 
 The package uses NumPy, Plotly, and IndeterminateBeam. See the
 [documentation](https://foundationdesign.readthedocs.io/) and the notebooks in
@@ -30,16 +30,16 @@ footings and pile caps. Typical tasks include assigning foundation and column lo
 bearing pressure and required area, plotting force diagrams, and checking
 reinforcement, transverse shear, punching shear, and sliding.
 
-| | Pad foundation | Combined footing |
-|---|---|---|
-| **Layout** | ![Pad foundation layout](https://github.com/kunle009/FoundationDesign/blob/main/assets/pad_layout.png?raw=true) | ![Combined footing layout](https://github.com/kunle009/FoundationDesign/blob/main/assets/combined_layout.png?raw=true) |
-| **Bending moment** | ![Pad foundation bending moment](https://github.com/kunle009/FoundationDesign/blob/main/assets/pad_bending_moment.png?raw=true) | ![Combined footing bending moment](https://github.com/kunle009/FoundationDesign/blob/main/assets/combined_bending_moment.png?raw=true) |
-| **Shear force** | ![Pad foundation shear force](https://github.com/kunle009/FoundationDesign/blob/main/assets/pad_shear_force.png?raw=true) | ![Combined footing shear force](https://github.com/kunle009/FoundationDesign/blob/main/assets/combined_shear_force.png?raw=true) |
+| | Pad foundation | Combined footing | Pile cap |
+|---|---|---|---|
+| **Layout** | ![Pad foundation layout](https://github.com/kunle009/FoundationDesign/blob/main/assets/pad_layout.png?raw=true) | ![Combined footing layout](https://github.com/kunle009/FoundationDesign/blob/main/assets/combined_layout.png?raw=true) | ![Pile cap layout](https://github.com/kunle009/FoundationDesign/blob/main/assets/pile_cap_layout.png?raw=true) |
+| **Bending moment** | ![Pad foundation bending moment](https://github.com/kunle009/FoundationDesign/blob/main/assets/pad_bending_moment.png?raw=true) | ![Combined footing bending moment](https://github.com/kunle009/FoundationDesign/blob/main/assets/combined_bending_moment.png?raw=true) | ![Pile cap bending moment](https://github.com/kunle009/FoundationDesign/blob/main/assets/pile_cap_bending_moment.png?raw=true) |
+| **Shear force** | ![Pad foundation shear force](https://github.com/kunle009/FoundationDesign/blob/main/assets/pad_shear_force.png?raw=true) | ![Combined footing shear force](https://github.com/kunle009/FoundationDesign/blob/main/assets/combined_shear_force.png?raw=true) | ![Pile cap shear force](https://github.com/kunle009/FoundationDesign/blob/main/assets/pile_cap_shear_force.png?raw=true) |
 
-These plots come from the two examples below. The marked values are the moments at the
-column faces and the shear forces at a distance d from them.
+These plots come from the three examples below. The marked values are the moments at the
+column faces, and the shear forces at a distance d from them, or at the column faces for
+pile caps.
 
-Pile cap analysis and design are available in the Python package.
 ## Units
 
 Foundation and column dimensions and positions are in mm. Applied forces are in
@@ -172,6 +172,12 @@ Combined footings have the same methods, for example:
     combined_footing.plot_geometry()
     combined_design.plot_bending_moment_X()
 
+Pile caps do too, except that the loading diagram, which also shows the pile reactions,
+is `plot_pilecap_loading_X()`:
+
+    cap.plot_geometry()
+    cap_design.plot_pilecap_loading_X()
+
 ## Pile cap design
 
 Pile caps are designed by bending theory: a rigid cap shares the loads between the piles,
@@ -182,30 +188,32 @@ piles are supported, with one or more columns.
 from FoundationDesign import PileCapAnalysis, PileCapDesign
 
 layout = PileCapAnalysis.standard_layout(
-    pile_count=4, pile_diameter=400, spacing_ratio=3.0, edge_distance=150
+    pile_count=4, pile_diameter=450, spacing_ratio=3, edge_distance=150
 )
 cap = PileCapAnalysis(layout["foundation_length"], layout["foundation_width"])
-cap.set_pile_positions(layout["pile_positions"], pile_diameter=400, pile_embedment=100)
-cap.add_column_geometry(x=950, y=950, length=450, width=450)
-cap.column_axial_loads(permanent_axial_load=700, imposed_axial_load=200)
-cap.surcharge_loads(permanent_surcharge_load=5, imposed_surcharge_load=10)
-cap.foundation_loads(foundation_thickness=900, concrete_unit_weight=25)
-cap.pile_capacities(allowable_compression=1350, allowable_tension=250, allowable_shear=100)
+cap.set_pile_positions(layout["pile_positions"], pile_diameter=450, pile_embedment=75)
+cap.add_column_geometry(x=1050, y=1050, length=500, width=500)
+cap.column_axial_loads(permanent_axial_load=1200, imposed_axial_load=500)
+cap.column_moments_xdir(permanent_moment_xdir=60)
+cap.surcharge_loads(permanent_surcharge_load=4, imposed_surcharge_load=5)
+cap.foundation_loads(foundation_thickness=1000, concrete_unit_weight=25)
+cap.pile_capacities(allowable_compression=1000, allowable_tension=200, allowable_shear=60)
 
-design = PileCapDesign(
-    cap, fck=30, fyk=500, concrete_cover=75, bar_diameterX=20, bar_diameterY=20
+cap_design = PileCapDesign(
+    cap, fck=30, fyk=500, concrete_cover=50, bar_diameterX=25, bar_diameterY=25
 )
-print(design.pile_axial_capacity_check())
-print(design.get_design_moment_X())
-print(design.reinforcement_provision_flexure_X_dir()["status"])
-print(design.tranverse_shear_check_Xdir()["status"])
-print(design.punching_shear_check_critical()["status"])
-print(design.pile_punching_shear_check_1d()["status"])
-print(design.corner_pile_shear_check())
+print(cap_design.pile_axial_capacity_check())
+print(cap_design.get_design_moment_X())
+print(cap_design.reinforcement_provision_flexure_X_dir()["status"])
+print(cap_design.tranverse_shear_check_Xdir()["status"])
+print(cap_design.punching_shear_check_critical()["status"])
+print(cap_design.pile_punching_shear_check_1d()["status"])
+print(cap_design.corner_pile_shear_check())
 ```
 
 The member design allows for piles being up to 75 mm out of position. Change this with
-`pile_tolerance` in `set_pile_positions`. As for pads, `column_moments_xdir` bends the
+`pile_tolerance` in `set_pile_positions`. The plots show the piles in their intended
+positions, so the design moment can be larger than the value marked on the plot. As for pads, `column_moments_xdir` bends the
 cap along x.
 
 Strut and tie models, pile geotechnical capacity, anchorage and crack widths are not
@@ -216,6 +224,7 @@ covered. See the
 ## Future Works
 
 Planned work for the Python package includes:
+
 - Raft, strip, and strap footing design.
 - PDF report generation from the Python package.
 
