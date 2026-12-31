@@ -2,16 +2,31 @@
 
 ## 0.2.1 - 2026-12-31
 
-- One plot style for the whole library, kept in the new `foundation_utils` folder and
-  used by every pad and combined footing plot. Design results are unchanged.
-- Bending moment, shear force and loading plots now show kN.m, kN and kN/m instead of
-  N.m, N and N/m. The values in the returned moment and shear figures changed with them.
-- `plot_base_pressures_sls` showed three of the four pressures at the wrong corners.
-- The pad footing moment plots label the column face with the larger moment, as used in
-  the design. They always labelled the right face before.
-- The pad footing shear plots keep their label when the column is close to an edge.
-- `plot_optimized_geometry(show_plot=False)` always returns the figure. When there was no
-  optimized position, it displayed the plot and returned `None`.
+This release gives every plot in the library a new look and fixes a few plotting
+mistakes. Your design results stay the same as in 0.2.0.
+
+### What's new
+
+- All pad and combined footing plots now share one cleaner style, with the columns
+  shaded and the key values labelled.
+- Plots now use kN·m, kN and kN/m, so you no longer have to convert from N·m and N.
+- The README now shows pad foundations and combined footings side by side, with an
+  example of each.
+
+### Fixes
+
+- The base pressure plot now shows each pressure at the correct corner. If you used this
+  plot for an eccentric footing in an earlier version, please plot it again. The
+  calculated pressures and the bearing check were always correct.
+- Pad footing moment plots now label the column face that governs the design. Before,
+  they always labelled the right face, even when the left one had the larger moment.
+- Pad footing shear plots no longer lose their labels when the column is close to an edge.
+- `plot_optimized_geometry(show_plot=False)` now always returns the figure.
+
+### Before you upgrade
+
+If your code reads values directly from the moment or shear figures, they are now in kN·m
+and kN instead of N·m and N. The `get_design_...` methods haven't changed.
 
 ## 0.2.0 - 2026-12-30
 
