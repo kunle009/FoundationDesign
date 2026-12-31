@@ -6,6 +6,34 @@
   `PileCapDesign` and `ColumnLoad`. Checks cover pile loads, bending, one-way shear,
   column and pile punching, and corner pile shear.
 
+## 0.2.1 - 2026-12-31
+
+This release gives every plot in the library a new look and fixes a few plotting
+mistakes. Your design results stay the same as in 0.2.0.
+
+### What's new
+
+- All pad and combined footing plots now share one cleaner style, with the columns
+  shaded and the key values labelled.
+- Plots now use kN·m, kN and kN/m, so you no longer have to convert from N·m and N.
+- The README now shows pad foundations and combined footings side by side, with an
+  example of each.
+
+### Fixes
+
+- The base pressure plot now shows each pressure at the correct corner. If you used this
+  plot for an eccentric footing in an earlier version, please plot it again. The
+  calculated pressures and the bearing check were always correct.
+- Pad footing moment plots now label the column face that governs the design. Before,
+  they always labelled the right face, even when the left one had the larger moment.
+- Pad footing shear plots no longer lose their labels when the column is close to an edge.
+- `plot_optimized_geometry(show_plot=False)` now always returns the figure.
+
+### Before you upgrade
+
+If your code reads values directly from the moment or shear figures, they are now in kN·m
+and kN instead of N·m and N. The `get_design_...` methods haven't changed.
+
 ## 0.2.0 - 2026-12-30
 
 This release corrects several design checks, so the same input can give different

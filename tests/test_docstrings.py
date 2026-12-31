@@ -5,11 +5,12 @@ from pathlib import Path
 
 import pytest
 
-PACKAGE = Path(__file__).parents[1] / "FoundationDesign"
+ROOT = Path(__file__).parents[1]
+PACKAGES = ("FoundationDesign", "foundation_utils")
 
 
 def _functions():
-    for path in sorted(PACKAGE.glob("*.py")):
+    for path in sorted(p for name in PACKAGES for p in (ROOT / name).glob("*.py")):
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
             if isinstance(node, ast.FunctionDef):
                 yield pytest.param(node, id=f"{path.stem}.{node.name}:{node.lineno}")
