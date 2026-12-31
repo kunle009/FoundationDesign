@@ -8,7 +8,6 @@ import math
 
 # Third Party Imports
 import numpy as np
-import plotly.graph_objs as go
 from indeterminatebeam import Beam, Support, TrapezoidalLoadV, DistributedLoadV
 
 # Local Application Imports
@@ -34,6 +33,7 @@ from FoundationDesign.concretedesignfunc import (
     reinforcement_provision,
     provided_steel_status,
 )
+from foundation_utils.plot_style import loading_plot, plan_plot, style_plot
 
 
 class PadFoundation:
@@ -246,46 +246,24 @@ class PadFoundation:
         plotly.graph_objs.Figure or None
             The figure when ``show_plot`` is False, otherwise None.
         """
-        fig_plan = go.Figure()
-        y = [0, 0, self.foundation_width, self.foundation_width, 0]
-        x = [0, self.foundation_length, self.foundation_length, 0, 0]
-
-        x_col = [
-            self.col_pos_xdir - self.column_length / 2,
-            self.col_pos_xdir + self.column_length / 2,
-            self.col_pos_xdir + self.column_length / 2,
-            self.col_pos_xdir - self.column_length / 2,
-            self.col_pos_xdir - self.column_length / 2,
-        ]
-        y_col = [
-            self.col_pos_ydir - self.column_width / 2,
-            self.col_pos_ydir - self.column_width / 2,
-            self.col_pos_ydir + self.column_width / 2,
-            self.col_pos_ydir + self.column_width / 2,
-            self.col_pos_ydir - self.column_width / 2,
-        ]
-        fig_plan.add_trace(
-            go.Scatter(
-                x=x, y=y, name="FOOTING", mode="lines", line=dict(color="red", width=3)
-            )
-        )
-        fig_plan.add_trace(
-            go.Scatter(
-                x=x_col,
-                y=y_col,
-                name="COLUMN",
-                mode="lines",
-                line=dict(color="green", width=1.5),
-            )
-        )
-
-        fig_plan.update_layout(
-            title_text="FOOTING PLAN", width=500, height=500, showlegend=True
+        fig = plan_plot(
+            "Footing plan",
+            self.foundation_length,
+            self.foundation_width,
+            [
+                (
+                    "Column",
+                    self.col_pos_xdir,
+                    self.col_pos_ydir,
+                    self.column_length,
+                    self.column_width,
+                )
+            ],
         )
         if show_plot:
-            fig_plan.show()
+            fig.show()
         else:
-            return fig_plan
+            return fig
 
     def foundation_loads(
         self,
@@ -863,59 +841,26 @@ class PadFoundation:
         plotly.graph_objs.Figure or None
             The figure when ``show_plot`` is False, otherwise None.
         """
-        fig_plan = go.Figure()
-
-        # length is in x direction, width in y direction
-        y = [0, 0, self.foundation_width, self.foundation_width, 0]
-        x = [0, self.foundation_length, self.foundation_length, 0, 0]
-
-        x_col = [
-            self.col_pos_xdir - self.column_length / 2,
-            self.col_pos_xdir + self.column_length / 2,
-            self.col_pos_xdir + self.column_length / 2,
-            self.col_pos_xdir - self.column_length / 2,
-            self.col_pos_xdir - self.column_length / 2,
-        ]
-        y_col = [
-            self.col_pos_ydir - self.column_width / 2,
-            self.col_pos_ydir - self.column_width / 2,
-            self.col_pos_ydir + self.column_width / 2,
-            self.col_pos_ydir + self.column_width / 2,
-            self.col_pos_ydir - self.column_width / 2,
-        ]
-        pressure_text = list(self.pad_base_pressures_sls())
-        new_pressure_text = []
-        for text in range(0, len(pressure_text)):
-            new_pressure_text.append(str(pressure_text[text]))
-
-        fig_plan.add_trace(
-            go.Scatter(
-                x=x,
-                y=y,
-                name="FOOTING",
-                mode="lines+text",
-                line=dict(color="red", width=1.5),
-                text=new_pressure_text,
-                textposition="top center",
-            )
-        )
-        fig_plan.add_trace(
-            go.Scatter(
-                x=x_col,
-                y=y_col,
-                name="COLUMN",
-                mode="lines",
-                line=dict(color="green", width=1.5),
-            )
-        )
-
-        fig_plan.update_layout(
-            title_text="FOOTING PLAN", width=500, height=500, showlegend=True
+        fig = plan_plot(
+            "Base pressure at SLS",
+            self.foundation_length,
+            self.foundation_width,
+            [
+                (
+                    "Column",
+                    self.col_pos_xdir,
+                    self.col_pos_ydir,
+                    self.column_length,
+                    self.column_width,
+                )
+            ],
+            corner_values=self.pad_base_pressures_sls(),
+            unit="kN/m²",
         )
         if show_plot:
-            fig_plan.show()
+            fig.show()
         else:
-            return fig_plan
+            return fig
 
     def total_force_X_dir_uls(self):
         """
@@ -1511,10 +1456,14 @@ class padFoundationDesign(PadFoundation):
         plotly.graph_objs.Figure or None
             The figure when ``show_plot`` is False, otherwise None.
         """
-        foundationx = self.__loading_diagrams_X_dir()
-        fig = foundationx.plot_beam_diagram()
-        fig.layout.title.text = "Foundation schematic (length)"
-        fig.layout.xaxis.title.text = "Foundation length"
+        centre = self.PadFoundation.col_pos_xdir
+        half = self.PadFoundation.column_length / 2
+        fig = loading_plot(
+            self.__loading_diagrams_X_dir(),
+            "Loading, X direction",
+            self.PadFoundation.foundation_length,
+            columns=[(centre - half, centre + half)],
+        )
         if show_plot:
             fig.show()
         else:
@@ -1536,10 +1485,14 @@ class padFoundationDesign(PadFoundation):
         plotly.graph_objs.Figure or None
             The figure when ``show_plot`` is False, otherwise None.
         """
-        foundationy = self.__loading_diagrams_Y_dir()
-        fig = foundationy.plot_beam_diagram()
-        fig.layout.title.text = "Foundation schematic (width)"
-        fig.layout.xaxis.title.text = "Foundation width"
+        centre = self.PadFoundation.col_pos_ydir
+        half = self.PadFoundation.column_width / 2
+        fig = loading_plot(
+            self.__loading_diagrams_Y_dir(),
+            "Loading, Y direction",
+            self.PadFoundation.foundation_width,
+            columns=[(centre - half, centre + half)],
+        )
         if show_plot:
             fig.show()
         else:
@@ -1561,14 +1514,25 @@ class padFoundationDesign(PadFoundation):
         """
         foundation = self.__loading_diagrams_X_dir()
         foundation.analyse()
-        x = self.PadFoundation.col_pos_xdir + self.PadFoundation.column_length / 2
-        foundation.add_query_points(x)
-        fig1 = foundation.plot_bending_moment(reverse_y=True)
-        fig1.layout.xaxis.title.text = "Foundation length"
+        centre = self.PadFoundation.col_pos_xdir
+        half = self.PadFoundation.column_length / 2
+        # label the column face with the larger moment, as used in the design
+        face = max(
+            (centre + half, centre - half),
+            key=lambda x: round(foundation.get_bending_moment(x), 3),
+        )
+        foundation.add_query_points(face)
+        fig = style_plot(
+            foundation.plot_bending_moment(),
+            "Bending moment, X direction",
+            "kN.m",
+            columns=[(centre - half, centre + half)],
+            below=True,
+        )
         if show_plot:
-            fig1.show()
+            fig.show()
         else:
-            return fig1
+            return fig
 
     def plot_bending_moment_Y(self, show_plot=True):
         """
@@ -1586,14 +1550,25 @@ class padFoundationDesign(PadFoundation):
         """
         foundation = self.__loading_diagrams_Y_dir()
         foundation.analyse()
-        y = self.PadFoundation.col_pos_ydir + self.PadFoundation.column_width / 2
-        foundation.add_query_points(y)
-        fig2 = foundation.plot_bending_moment(reverse_y=True)
-        fig2.layout.xaxis.title.text = "Foundation width"
+        centre = self.PadFoundation.col_pos_ydir
+        half = self.PadFoundation.column_width / 2
+        # label the column face with the larger moment, as used in the design
+        face = max(
+            (centre + half, centre - half),
+            key=lambda x: round(foundation.get_bending_moment(x), 3),
+        )
+        foundation.add_query_points(face)
+        fig = style_plot(
+            foundation.plot_bending_moment(),
+            "Bending moment, Y direction",
+            "kN.m",
+            columns=[(centre - half, centre + half)],
+            below=True,
+        )
         if show_plot:
-            fig2.show()
+            fig.show()
         else:
-            return fig2
+            return fig
 
     def plot_shear_force_X(self, show_plot=True):
         """
@@ -1612,21 +1587,22 @@ class padFoundationDesign(PadFoundation):
         """
         foundation = self.__loading_diagrams_X_dir()
         foundation.analyse()
-        x1 = self.PadFoundation.col_pos_xdir - (
-            self.PadFoundation.column_length / 2 + self.dx
+        centre = self.PadFoundation.col_pos_xdir
+        half = self.PadFoundation.column_length / 2
+        sections = (centre - half - self.dx, centre + half + self.dx)
+        foundation.add_query_points(
+            *[x for x in sections if 0 < x < self.PadFoundation.foundation_length]
         )
-        x2 = (
-            self.PadFoundation.col_pos_xdir
-            + self.PadFoundation.column_length / 2
-            + self.dx
+        fig = style_plot(
+            foundation.plot_shear_force(),
+            "Shear force, X direction",
+            "kN",
+            columns=[(centre - half, centre + half)],
         )
-        foundation.add_query_points(x1, x2)
-        fig1 = foundation.plot_shear_force()
-        fig1.layout.xaxis.title.text = "Foundation length"
         if show_plot:
-            fig1.show()
+            fig.show()
         else:
-            return fig1
+            return fig
 
     def plot_shear_force_Y(self, show_plot=True):
         """
@@ -1645,21 +1621,22 @@ class padFoundationDesign(PadFoundation):
         """
         foundation = self.__loading_diagrams_Y_dir()
         foundation.analyse()
-        y1 = self.PadFoundation.col_pos_ydir - (
-            self.PadFoundation.column_width / 2 + self.dy
+        centre = self.PadFoundation.col_pos_ydir
+        half = self.PadFoundation.column_width / 2
+        sections = (centre - half - self.dy, centre + half + self.dy)
+        foundation.add_query_points(
+            *[x for x in sections if 0 < x < self.PadFoundation.foundation_width]
         )
-        y2 = (
-            self.PadFoundation.col_pos_ydir
-            + self.PadFoundation.column_width / 2
-            + self.dy
+        fig = style_plot(
+            foundation.plot_shear_force(),
+            "Shear force, Y direction",
+            "kN",
+            columns=[(centre - half, centre + half)],
         )
-        foundation.add_query_points(y1, y2)
-        fig1 = foundation.plot_shear_force()
-        fig1.layout.xaxis.title.text = "Foundation width"
         if show_plot:
-            fig1.show()
+            fig.show()
         else:
-            return fig1
+            return fig
 
     def get_design_moment_X(self):
         """

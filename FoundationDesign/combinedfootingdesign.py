@@ -9,7 +9,6 @@ import operator
 
 # Third Party Imports
 import numpy as np
-import plotly.graph_objs as go
 from indeterminatebeam import (
     Beam,
     Support,
@@ -41,6 +40,7 @@ from FoundationDesign.concretedesignfunc import (
     reinforcement_provision,
     provided_steel_status,
 )
+from foundation_utils.plot_style import loading_plot, plan_plot, style_plot
 
 
 class CombinedFootingAnalysis:
@@ -765,69 +765,21 @@ class CombinedFootingAnalysis:
         plotly.graph_objs.Figure or None
             The figure when ``show_plot`` is False, otherwise None.
         """
-        fig_plan = go.Figure()
-        y = [0, 0, self.foundation_width, self.foundation_width, 0]
-        x = [0, self.foundation_length, self.foundation_length, 0, 0]
-
-        x_col_1 = [
-            self.column_1_geometry[2] - self.column_1_geometry[0] / 2,
-            self.column_1_geometry[2] + self.column_1_geometry[0] / 2,
-            self.column_1_geometry[2] + self.column_1_geometry[0] / 2,
-            self.column_1_geometry[2] - self.column_1_geometry[0] / 2,
-            self.column_1_geometry[2] - self.column_1_geometry[0] / 2,
-        ]
-        y_col_1 = [
-            self.column_1_geometry[3] - self.column_1_geometry[1] / 2,
-            self.column_1_geometry[3] - self.column_1_geometry[1] / 2,
-            self.column_1_geometry[3] + self.column_1_geometry[1] / 2,
-            self.column_1_geometry[3] + self.column_1_geometry[1] / 2,
-            self.column_1_geometry[3] - self.column_1_geometry[1] / 2,
-        ]
-
-        x_col_2 = [
-            self.column_2_geometry[2] - self.column_2_geometry[0] / 2,
-            self.column_2_geometry[2] + self.column_2_geometry[0] / 2,
-            self.column_2_geometry[2] + self.column_2_geometry[0] / 2,
-            self.column_2_geometry[2] - self.column_2_geometry[0] / 2,
-            self.column_2_geometry[2] - self.column_2_geometry[0] / 2,
-        ]
-        y_col_2 = [
-            self.column_2_geometry[3] - self.column_2_geometry[1] / 2,
-            self.column_2_geometry[3] - self.column_2_geometry[1] / 2,
-            self.column_2_geometry[3] + self.column_2_geometry[1] / 2,
-            self.column_2_geometry[3] + self.column_2_geometry[1] / 2,
-            self.column_2_geometry[3] - self.column_2_geometry[1] / 2,
-        ]
-        fig_plan.add_trace(
-            go.Scatter(
-                x=x, y=y, name="FOOTING", mode="lines", line=dict(color="red", width=3)
-            )
-        )
-        fig_plan.add_trace(
-            go.Scatter(
-                x=x_col_1,
-                y=y_col_1,
-                name="COLUMN 1",
-                mode="lines",
-                line=dict(color="purple", width=2),
-            )
-        )
-        fig_plan.add_trace(
-            go.Scatter(
-                x=x_col_2,
-                y=y_col_2,
-                name="COLUMN 2",
-                mode="lines",
-                line=dict(color="black", width=2),
-            )
-        )
-        fig_plan.update_layout(
-            title_text="FOOTING PLAN", width=500, height=500, showlegend=True
+        length_1, width_1, x_1, y_1 = self.column_1_geometry
+        length_2, width_2, x_2, y_2 = self.column_2_geometry
+        fig = plan_plot(
+            "Footing plan",
+            self.foundation_length,
+            self.foundation_width,
+            [
+                ("Column 1", x_1, y_1, length_1, width_1),
+                ("Column 2", x_2, y_2, length_2, width_2),
+            ],
         )
         if show_plot:
-            fig_plan.show()
+            fig.show()
         else:
-            return fig_plan
+            return fig
 
     def area_of_foundation(self):
         """
@@ -1457,79 +1409,22 @@ class CombinedFootingAnalysis:
             The figure when ``show_plot`` is False, otherwise None.
         """
         try:
-            col1_pos_xdir = self.foundation_geometry_optimizer()[0]
-            col2_pos_xdir = self.foundation_geometry_optimizer()[1]
-            col12_pos_ydir = self.foundation_geometry_optimizer()[2]
-
-            fig_plan = go.Figure()
-            y = [0, 0, self.foundation_width, self.foundation_width, 0]
-            x = [0, self.foundation_length, self.foundation_length, 0, 0]
-
-            x_col_1 = [
-                col1_pos_xdir - self.column_1_geometry[0] / 2,
-                col1_pos_xdir + self.column_1_geometry[0] / 2,
-                col1_pos_xdir + self.column_1_geometry[0] / 2,
-                col1_pos_xdir - self.column_1_geometry[0] / 2,
-                col1_pos_xdir - self.column_1_geometry[0] / 2,
-            ]
-            y_col_1 = [
-                col12_pos_ydir - self.column_1_geometry[1] / 2,
-                col12_pos_ydir - self.column_1_geometry[1] / 2,
-                col12_pos_ydir + self.column_1_geometry[1] / 2,
-                col12_pos_ydir + self.column_1_geometry[1] / 2,
-                col12_pos_ydir - self.column_1_geometry[1] / 2,
-            ]
-            x_col_2 = [
-                col2_pos_xdir - self.column_2_geometry[0] / 2,
-                col2_pos_xdir + self.column_2_geometry[0] / 2,
-                col2_pos_xdir + self.column_2_geometry[0] / 2,
-                col2_pos_xdir - self.column_2_geometry[0] / 2,
-                col2_pos_xdir - self.column_2_geometry[0] / 2,
-            ]
-            y_col_2 = [
-                col12_pos_ydir - self.column_2_geometry[1] / 2,
-                col12_pos_ydir - self.column_2_geometry[1] / 2,
-                col12_pos_ydir + self.column_2_geometry[1] / 2,
-                col12_pos_ydir + self.column_2_geometry[1] / 2,
-                col12_pos_ydir - self.column_2_geometry[1] / 2,
-            ]
-
-            fig_plan.add_trace(
-                go.Scatter(
-                    x=x,
-                    y=y,
-                    name="FOOTING",
-                    mode="lines",
-                    line=dict(color="red", width=3),
-                )
-            )
-            fig_plan.add_trace(
-                go.Scatter(
-                    x=x_col_1,
-                    y=y_col_1,
-                    name="COLUMN 1",
-                    mode="lines",
-                    line=dict(color="purple", width=2),
-                )
-            )
-            fig_plan.add_trace(
-                go.Scatter(
-                    x=x_col_2,
-                    y=y_col_2,
-                    name="COLUMN 2",
-                    mode="lines",
-                    line=dict(color="black", width=2),
-                )
-            )
-            fig_plan.update_layout(
-                title_text="FOOTING PLAN", width=500, height=500, showlegend=True
-            )
-            if show_plot:
-                fig_plan.show()
-            else:
-                return fig_plan
+            x_1, x_2, y = self.foundation_geometry_optimizer()[:3]
         except ValueError:
-            return self.plot_geometry()
+            return self.plot_geometry(show_plot)
+        fig = plan_plot(
+            "Optimized footing plan",
+            self.foundation_length,
+            self.foundation_width,
+            [
+                ("Column 1", x_1, y, *self.column_1_geometry[:2]),
+                ("Column 2", x_2, y, *self.column_2_geometry[:2]),
+            ],
+        )
+        if show_plot:
+            fig.show()
+        else:
+            return fig
 
     def total_force_X_dir_uls(self):
         """
@@ -2240,6 +2135,33 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
             cache[direction] = (state, beam)
         return cache[direction][1]
 
+    def __column_faces(self, direction):
+        """
+        Returns the column faces along one direction for the plots.
+
+        Parameters
+        ----------
+        direction : str
+            Direction of the plot, "X" or "Y".
+
+        Returns
+        -------
+        list of tuple of float
+            Left and right face of each column in m. In the y direction, columns on the same
+            line are represented by column 1, as in the design.
+        """
+        size, position = (0, 2) if direction == "X" else (1, 3)
+        geometry = [
+            self.CombinedFootingAnalysis.column_1_geometry,
+            self.CombinedFootingAnalysis.column_2_geometry,
+        ]
+        if direction == "Y" and geometry[0][position] == geometry[1][position]:
+            geometry = geometry[:1]
+        return [
+            (column[position] - column[size] / 2, column[position] + column[size] / 2)
+            for column in geometry
+        ]
+
     def plot_foundation_loading_X(self, show_plot=True):
         """
         Shows the load acting on the foundation in the X direction this consists
@@ -2257,10 +2179,12 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
         plotly.graph_objs.Figure or None
             The figure when ``show_plot`` is False, otherwise None.
         """
-        foundationx = self.__loading_diagrams_X_dir()
-        fig = foundationx.plot_beam_diagram()
-        fig.layout.title.text = "Foundation schematic (length)"
-        fig.layout.xaxis.title.text = "Foundation length"
+        fig = loading_plot(
+            self.__loading_diagrams_X_dir(),
+            "Loading, X direction",
+            self.CombinedFootingAnalysis.foundation_length,
+            columns=self.__column_faces("X"),
+        )
         if show_plot:
             fig.show()
         else:
@@ -2282,10 +2206,12 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
         plotly.graph_objs.Figure or None
             The figure when ``show_plot`` is False, otherwise None.
         """
-        foundationy = self.__loading_diagrams_Y_dir()
-        fig = foundationy.plot_beam_diagram()
-        fig.layout.title.text = "Foundation schematic (width)"
-        fig.layout.xaxis.title.text = "Foundation width"
+        fig = loading_plot(
+            self.__loading_diagrams_Y_dir(),
+            "Loading, Y direction",
+            self.CombinedFootingAnalysis.foundation_width,
+            columns=self.__column_faces("Y"),
+        )
         if show_plot:
             fig.show()
         else:
@@ -2308,29 +2234,19 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
         """
         foundation = self.__loading_diagrams_X_dir()
         foundation.analyse()
-        point_1 = (
-            self.CombinedFootingAnalysis.column_1_geometry[2]
-            - self.CombinedFootingAnalysis.column_1_geometry[0] / 2
+        columns = self.__column_faces("X")
+        foundation.add_query_points(*[face for faces in columns for face in faces])
+        fig = style_plot(
+            foundation.plot_bending_moment(),
+            "Bending moment, X direction",
+            "kN.m",
+            columns=columns,
+            below=True,
         )
-        point_2 = (
-            self.CombinedFootingAnalysis.column_1_geometry[2]
-            + self.CombinedFootingAnalysis.column_1_geometry[0] / 2
-        )
-        point_3 = (
-            self.CombinedFootingAnalysis.column_2_geometry[2]
-            - self.CombinedFootingAnalysis.column_2_geometry[0] / 2
-        )
-        point_4 = (
-            self.CombinedFootingAnalysis.column_2_geometry[2]
-            + self.CombinedFootingAnalysis.column_2_geometry[0] / 2
-        )
-        foundation.add_query_points(point_1, point_2, point_3, point_4)
-        fig1 = foundation.plot_bending_moment(reverse_y=True)
-        fig1.layout.xaxis.title.text = "Foundation length"
         if show_plot:
-            fig1.show()
+            fig.show()
         else:
-            return fig1
+            return fig
 
     def plot_bending_moment_Y(self, show_plot=True):
         """
@@ -2349,42 +2265,19 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
         """
         foundation = self.__loading_diagrams_Y_dir()
         foundation.analyse()
-        column_1_pos_ydir = self.CombinedFootingAnalysis.column_1_geometry[3]
-        column_2_pos_ydir = self.CombinedFootingAnalysis.column_2_geometry[3]
-        if column_1_pos_ydir == column_2_pos_ydir:
-            point_1 = (
-                self.CombinedFootingAnalysis.column_1_geometry[3]
-                - self.CombinedFootingAnalysis.column_1_geometry[1] / 2
-            )
-            point_2 = (
-                self.CombinedFootingAnalysis.column_1_geometry[3]
-                + self.CombinedFootingAnalysis.column_1_geometry[1] / 2
-            )
-            foundation.add_query_points(point_1, point_2)
-        elif column_1_pos_ydir != column_2_pos_ydir:
-            point_1 = (
-                self.CombinedFootingAnalysis.column_1_geometry[3]
-                - self.CombinedFootingAnalysis.column_1_geometry[1] / 2
-            )
-            point_2 = (
-                self.CombinedFootingAnalysis.column_1_geometry[3]
-                + self.CombinedFootingAnalysis.column_1_geometry[1] / 2
-            )
-            point_3 = (
-                self.CombinedFootingAnalysis.column_2_geometry[3]
-                - self.CombinedFootingAnalysis.column_2_geometry[1] / 2
-            )
-            point_4 = (
-                self.CombinedFootingAnalysis.column_2_geometry[3]
-                + self.CombinedFootingAnalysis.column_2_geometry[1] / 2
-            )
-            foundation.add_query_points(point_1, point_2, point_3, point_4)
-        fig2 = foundation.plot_bending_moment(reverse_y=True)
-        fig2.layout.xaxis.title.text = "Foundation width"
+        columns = self.__column_faces("Y")
+        foundation.add_query_points(*[face for faces in columns for face in faces])
+        fig = style_plot(
+            foundation.plot_bending_moment(),
+            "Bending moment, Y direction",
+            "kN.m",
+            columns=columns,
+            below=True,
+        )
         if show_plot:
-            fig2.show()
+            fig.show()
         else:
-            return fig2
+            return fig
 
     def plot_shear_force_X(self, show_plot=True):
         """
@@ -2403,29 +2296,23 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
         """
         foundation = self.__loading_diagrams_X_dir()
         foundation.analyse()
-        x1 = self.CombinedFootingAnalysis.column_1_geometry[2] - (
-            self.CombinedFootingAnalysis.column_1_geometry[0] / 2 + self.dx
-        )
-        x2 = self.CombinedFootingAnalysis.column_1_geometry[2] + (
-            self.CombinedFootingAnalysis.column_1_geometry[0] / 2 + self.dx
-        )
-        x3 = self.CombinedFootingAnalysis.column_2_geometry[2] - (
-            self.CombinedFootingAnalysis.column_2_geometry[0] / 2 + self.dx
-        )
-        x4 = self.CombinedFootingAnalysis.column_2_geometry[2] + (
-            self.CombinedFootingAnalysis.column_2_geometry[0] / 2 + self.dx
-        )
-        query_point_list = [x1, x2, x3, x4]
-        filtered_query_point_list = [
-            query_point for query_point in query_point_list if query_point > 0
+        columns = self.__column_faces("X")
+        sections = [
+            x for left, right in columns for x in (left - self.dx, right + self.dx)
         ]
-        foundation.add_query_points(*filtered_query_point_list)
-        fig1 = foundation.plot_shear_force()
-        fig1.layout.xaxis.title.text = "Foundation length"
+        foundation.add_query_points(
+            *[x for x in sections if 0 < x < self.CombinedFootingAnalysis.foundation_length]
+        )
+        fig = style_plot(
+            foundation.plot_shear_force(),
+            "Shear force, X direction",
+            "kN",
+            columns=columns,
+        )
         if show_plot:
-            fig1.show()
+            fig.show()
         else:
-            return fig1
+            return fig
 
     def plot_shear_force_Y(self, show_plot=True):
         """
@@ -2444,44 +2331,23 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
         """
         foundation = self.__loading_diagrams_Y_dir()
         foundation.analyse()
-        column_1_pos_ydir = self.CombinedFootingAnalysis.column_1_geometry[3]
-        column_2_pos_ydir = self.CombinedFootingAnalysis.column_2_geometry[3]
-        if column_1_pos_ydir == column_2_pos_ydir:
-            y1 = self.CombinedFootingAnalysis.column_1_geometry[3] - (
-                self.CombinedFootingAnalysis.column_1_geometry[1] / 2 + self.dy
-            )
-            y2 = self.CombinedFootingAnalysis.column_1_geometry[3] + (
-                self.CombinedFootingAnalysis.column_1_geometry[1] / 2 + self.dy
-            )
-            query_point_list = [y1, y2]
-            filtered_query_point_list = [
-                query_point for query_point in query_point_list if query_point > 0
-            ]
-            foundation.add_query_points(*filtered_query_point_list)
-        elif column_1_pos_ydir != column_2_pos_ydir:
-            y1 = self.CombinedFootingAnalysis.column_1_geometry[3] - (
-                self.CombinedFootingAnalysis.column_1_geometry[1] / 2 + self.dy
-            )
-            y2 = self.CombinedFootingAnalysis.column_1_geometry[3] + (
-                self.CombinedFootingAnalysis.column_1_geometry[1] / 2 + self.dy
-            )
-            y3 = self.CombinedFootingAnalysis.column_2_geometry[3] - (
-                self.CombinedFootingAnalysis.column_2_geometry[1] / 2 + self.dy
-            )
-            y4 = self.CombinedFootingAnalysis.column_2_geometry[3] + (
-                self.CombinedFootingAnalysis.column_2_geometry[1] / 2 + self.dy
-            )
-            query_point_list = [y1, y2, y3, y4]
-            filtered_query_point_list = [
-                query_point for query_point in query_point_list if query_point > 0
-            ]
-            foundation.add_query_points(*filtered_query_point_list)
-        fig1 = foundation.plot_shear_force()
-        fig1.layout.xaxis.title.text = "Foundation Width"
+        columns = self.__column_faces("Y")
+        sections = [
+            x for left, right in columns for x in (left - self.dy, right + self.dy)
+        ]
+        foundation.add_query_points(
+            *[x for x in sections if 0 < x < self.CombinedFootingAnalysis.foundation_width]
+        )
+        fig = style_plot(
+            foundation.plot_shear_force(),
+            "Shear force, Y direction",
+            "kN",
+            columns=columns,
+        )
         if show_plot:
-            fig1.show()
+            fig.show()
         else:
-            return fig1
+            return fig
 
     def get_design_moment_X(self):
         """

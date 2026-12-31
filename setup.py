@@ -9,8 +9,8 @@ requirements = (project_dir / "requirements.txt").read_text(encoding="utf-8").sp
 setup(
     # PyPI requires filenames to use the normalized (lowercase) project name.
     name="foundationdesign",
-    packages=["FoundationDesign"],
-    version="0.2.0",
+    packages=["FoundationDesign", "foundation_utils"],
+    version="0.2.1",
     author="Kunle Yusuf",
     author_email="kunleyusuf858@gmail.com",
     description="A python module for structural analysis and design of different foundation types in accordance to the Eurocodes",

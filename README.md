@@ -30,7 +30,16 @@ footings. Typical tasks include assigning foundation and column loads, checking
 bearing pressure and required area, plotting force diagrams, and checking
 reinforcement, transverse shear, punching shear, and sliding.
 
-Pile caps currently being implemented in the Python package.
+| | Pad foundation | Combined footing |
+|---|---|---|
+| **Layout** | ![Pad foundation layout](https://github.com/kunle009/FoundationDesign/blob/main/assets/pad_layout.png?raw=true) | ![Combined footing layout](https://github.com/kunle009/FoundationDesign/blob/main/assets/combined_layout.png?raw=true) |
+| **Bending moment** | ![Pad foundation bending moment](https://github.com/kunle009/FoundationDesign/blob/main/assets/pad_bending_moment.png?raw=true) | ![Combined footing bending moment](https://github.com/kunle009/FoundationDesign/blob/main/assets/combined_bending_moment.png?raw=true) |
+| **Shear force** | ![Pad foundation shear force](https://github.com/kunle009/FoundationDesign/blob/main/assets/pad_shear_force.png?raw=true) | ![Combined footing shear force](https://github.com/kunle009/FoundationDesign/blob/main/assets/combined_shear_force.png?raw=true) |
+
+These plots come from the two examples below. The marked values are the moments at the
+column faces and the shear forces at a distance d from them.
+
+Pile caps are currently being implemented in the Python package.
 
 ## Units
 
@@ -47,7 +56,7 @@ Install the package with:
 python -m pip install Foundationdesign
 ```
 
-FoundationDesign 0.2.0 requires Python 3.10 or newer. CI tests Python 3.10
+FoundationDesign 0.2.1 requires Python 3.10 or newer. CI tests Python 3.10
 through 3.15. Pip installs the package's runtime dependencies automatically.
 
 ## Creating a Pad Foundation
@@ -73,6 +82,38 @@ design = padFoundationDesign(
 )
 print(design.reinforcement_provision_flexure_X_dir())
 print(design.punching_shear_column_face()["status"])
+```
+
+## Creating a Combined Footing
+
+```python
+from FoundationDesign import CombinedFootingAnalysis, CombinedFootingDesign
+
+combined_footing = CombinedFootingAnalysis(
+    foundation_length=4600,
+    foundation_width=2300,
+    soil_bearing_capacity=300,  # kN/m²
+)
+combined_footing.update_column_1_geometry(
+    column_length=300, column_width=300, col_pos_xdir=540, col_pos_ydir=1150
+)
+combined_footing.update_column_2_geometry(
+    column_length=400, column_width=400, col_pos_xdir=3540, col_pos_ydir=1150
+)
+combined_footing.foundation_loads(foundation_thickness=850, soil_depth_abv_foundation=0)
+combined_footing.update_column_1_axial_loads(
+    permanent_axial_load=1000, imposed_axial_load=200
+)
+combined_footing.update_column_2_axial_loads(
+    permanent_axial_load=1400, imposed_axial_load=300
+)
+
+combined_design = CombinedFootingDesign(
+    combined_footing, fck=30, fyk=500, concrete_cover=40,
+    bar_diameterX=16, bar_diameterY=16,
+)
+print(combined_design.reinforcement_prov_flexure_X_dir_Bottom()["status"])
+print(combined_design.col_2_punching_shear_column_face()["status"])
 ```
 
 ## Assigning Foundation Loads
@@ -119,15 +160,18 @@ Results can differ from versions before 0.2.0. See the
 
 Plotting methods such as `plot_bending_moment_X()` show foundation actions
 along the relevant axis. Plot methods display the figure by default; pass
-`show_plot=False` to return the Plotly figure instead.
+`show_plot=False` to return the Plotly figure instead. All plots share one style, with
+moments in kN.m, forces in kN and the columns shaded.
 
+    footing.plot_geometry()
+    design.plot_foundation_loading_X()
     design.plot_bending_moment_X()
     design.plot_shear_force_X()
 
-This shows the bending moment with the design value at the column face.
-![Image](https://github.com/kunle009/FoundationDesign/blob/main/assets/bending_moment1.png?raw=true)
-The shear force plot shows the critical shear force at a distance of 1d from the column face.
-![Image](https://github.com/kunle009/FoundationDesign/blob/main/assets/shear_force.jpg?raw=true)
+Combined footings have the same methods, for example:
+
+    combined_footing.plot_geometry()
+    combined_design.plot_bending_moment_X()
 
 ## Future Works
 

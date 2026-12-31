@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.2.1 - 2026-12-31
+
+- One plot style for the whole library, kept in the new `foundation_utils` folder and
+  used by every pad and combined footing plot. Design results are unchanged.
+- Bending moment, shear force and loading plots now show kN.m, kN and kN/m instead of
+  N.m, N and N/m. The values in the returned moment and shear figures changed with them.
+- `plot_base_pressures_sls` showed three of the four pressures at the wrong corners.
+- The pad footing moment plots label the column face with the larger moment, as used in
+  the design. They always labelled the right face before.
+- The pad footing shear plots keep their label when the column is close to an edge.
+- `plot_optimized_geometry(show_plot=False)` always returns the figure. When there was no
+  optimized position, it displayed the plot and returned `None`.
+
 ## 0.2.0 - 2026-12-30
 
 This release corrects several design checks, so the same input can give different
