@@ -182,7 +182,7 @@ is `plot_pilecap_loading_X()`:
 
 Pile caps are designed by bending theory: a rigid cap shares the loads between the piles,
 and the cap is designed as a beam loaded by the pile reactions. Caps with 2 and 4 to 10
-piles are supported, with one or more columns.
+piles are supported, with one or two columns.
 
 ```python
 from FoundationDesign import PileCapAnalysis, PileCapDesign
@@ -218,8 +218,9 @@ cap along x.
 
 Strut and tie models, pile geotechnical capacity, anchorage and crack widths are not
 covered. See the
-[four-pile](https://github.com/kunle009/FoundationDesign/blob/main/examples/Concentric_Pile_Cap_Example.ipynb) and
-[two-pile](https://github.com/kunle009/FoundationDesign/blob/main/examples/Two_Pile_Cap_Example.ipynb) example notebooks.
+[four-pile](https://github.com/kunle009/FoundationDesign/blob/main/examples/Concentric_Pile_Cap_Example.ipynb),
+[two-pile](https://github.com/kunle009/FoundationDesign/blob/main/examples/Two_Pile_Cap_Example.ipynb) and
+[two-column](https://github.com/kunle009/FoundationDesign/blob/main/examples/Two_Column_Pile_Cap_Example.ipynb) example notebooks.
 
 ## Future Works
 

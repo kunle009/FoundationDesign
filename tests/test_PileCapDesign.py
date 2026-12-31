@@ -4,6 +4,7 @@ import unittest
 import pytest
 
 from FoundationDesign import ColumnLoad, PadFoundation, PileCapAnalysis, PileCapDesign
+from FoundationDesign.concretedesignfunc import punching_perimeter_moduli
 
 
 def configured_analysis(length, width, pile_positions, columns, **settings):
@@ -473,3 +474,121 @@ def test_force_plots_use_the_library_style_and_mark_the_column_faces(four_piles,
         assert fig.layout.font.family == "Arial"
         shaded = [shape for shape in fig.layout.shapes if shape.type == "rect"]
         assert [(s.x0, s.x1) for s in shaded] == [pytest.approx((0.8, 1.3))]
+
+
+def close_columns(x1=1600, x2=2400, y1=1200, y2=1200, loads=(1000, 1000), size=400):
+    """
+    Function to create a cap on six piles with two columns, without self weight.
+    """
+    cap = PileCapAnalysis(4000, 2400)
+    cap.set_pile_positions([(x, y) for y in (400, 2000) for x in (400, 2000, 3600)], 450)
+    cap.foundation_loads(900, consider_self_weight=False)
+    for x, y, load in ((x1, y1, loads[0]), (x2, y2, loads[1])):
+        cap.column_axial_loads(load, column_index=cap.add_column_geometry(x, y, size, size))
+    return cap
+
+
+def test_columns_that_overlap_or_touch_are_rejected():
+    for x in (2000, 2100, 2400):
+        cap = PileCapAnalysis(4000, 2400)
+        cap.add_column_geometry(2000, 1200, 400, 400)
+        with pytest.raises(ValueError, match="overlap or touch"):
+            cap.add_column_geometry(x, 1200, 400, 400)
+        assert len(cap.columns) == 1
+
+
+def test_third_column_is_rejected():
+    cap = close_columns()
+    with pytest.raises(ValueError, match="at most 2 columns"):
+        cap.add_column_geometry(400, 400, 300, 300)
+
+
+def test_top_bars_are_selected():
+    design = PileCapDesign(two_columns(75), 30, 500)
+    required = design.area_of_steel_reqd_X_dir()["top_area_required_per_m"]
+    bars = design.reinforcement_provision_flexure_X_dir_Top()
+    assert bars["area_provided"] >= required > 0
+    assert "c/c top" in bars["status"]
+    assert "FAIL" in design.reinforcement_provision_flexure_X_dir_Top(required - 10)["status"]
+    # the area entered for the top steel should not change the bottom steel
+    assert "c/c bottom" in design.reinforcement_provision_flexure_X_dir()["status"]
+
+
+def test_no_top_bars_without_top_tension():
+    top = PileCapDesign(close_columns(), 30, 500).reinforcement_provision_flexure_Y_dir_Top()
+    assert top["area_provided"] == 0
+    assert "No top reinforcement" in top["status"]
+
+
+def wide_cap(loads=(1000, 1000)):
+    """
+    Function to create two columns 400mm apart on a wide cap, with the piles far from them.
+    """
+    cap = PileCapAnalysis(8000, 6000)
+    cap.set_pile_positions([(400, 400), (7600, 400), (400, 5600), (7600, 5600)], 450)
+    cap.foundation_loads(900, consider_self_weight=False)
+    for x, load in zip((3600, 4400), loads):
+        cap.column_axial_loads(load, column_index=cap.add_column_geometry(x, 3000, 400, 400))
+    return PileCapDesign(cap, 30, 500)
+
+
+def test_punching_of_two_close_columns_by_hand():
+    a = 0.45
+    # the two columns act as one 1200 x 400mm area and no pile is inside the perimeter
+    design = wide_cap()
+    d = (design.dx + design.dy) / 2
+    perimeter = 2 * (1.2 + 0.4) + 2 * math.pi * a
+    expected = 1.15 * 1.35 * 2000 / (perimeter * d * 1000)
+    assert design._group_punching(a, (1.35, 1.5, 1.5)) == pytest.approx(expected, rel=0.001)
+    assert design.punching_shear_check_critical()["critical_column"] == "Both columns"
+
+    # on a small cap the perimeter running to two edges of the cap is shorter
+    design = PileCapDesign(close_columns(), 30, 500)
+    d = (design.dx + design.dy) / 2
+    perimeter = (1.2 + 1.4) + (0.4 + 1.0) + math.pi * a / 2
+    expected = 1.5 * 1.35 * 2000 / (perimeter * d * 1000)
+    assert design._group_punching(a, (1.35, 1.5, 1.5)) == pytest.approx(expected, rel=0.001)
+
+
+def test_two_columns_with_a_tiny_gap_agree_with_one_long_column():
+    pair = PileCapDesign(close_columns(1799.5, 2200.5), 30, 500)
+    cap = PileCapAnalysis(4000, 2400)
+    cap.set_pile_positions([(x, y) for y in (400, 2000) for x in (400, 2000, 3600)], 450)
+    cap.foundation_loads(900, consider_self_weight=False)
+    cap.add_column_geometry(2000, 1200, 801, 400)
+    cap.column_axial_loads(2000)
+    one = PileCapDesign(cap, 30, 500)
+    for a in (0.2, 0.4, 0.7, 1.2):
+        assert pair._group_punching(a, (1.35, 0, 0)) == pytest.approx(
+            one._column_punching(a, cap.columns[0], (1.35, 0, 0)), rel=0.001)
+
+
+def test_unequal_columns_increase_the_punching_stress():
+    a, factors = 0.45, (1.35, 0, 0)
+    design = wide_cap((200, 1800))
+    d = (design.dx + design.dy) / 2
+    # the heavier column causes a moment about the middle of the two columns, expression 6.51.
+    # k is 0.8 for a side ratio of 3 and W1 is from expression 6.41
+    force, moment = 1.35 * 2000, 1.35 * 1600 * 0.4
+    perimeter = 2 * (1.2 + 0.4) + 2 * math.pi * a
+    w1 = 1.2**2 / 2 + 1.2 * 0.4 + 2 * 0.4 * a + 4 * a**2 + math.pi * a * 1.2
+    expected = (force / perimeter + 0.8 * moment / w1) / (d * 1000)
+    assert design._group_punching(a, factors) == pytest.approx(expected, rel=0.001)
+    assert expected > wide_cap()._group_punching(a, factors)
+
+
+def test_columns_far_apart_are_checked_separately():
+    design = PileCapDesign(close_columns(400, 3600), 30, 500)
+    assert design._punching_check(0.5)[2] != "Both columns"
+
+
+def test_perimeter_around_columns_that_are_not_in_line():
+    design = PileCapDesign(close_columns(1600, 2400, 900, 1500), 30, 500)
+    # two short sides at each end and the two slanted sides between the columns
+    outline = 4 * 0.4 + 2 * math.hypot(0.8, 0.6)
+    assert design._group_perimeter(0.3)[0] == pytest.approx(outline + 2 * math.pi * 0.3, rel=1e-6)
+    in_line = PileCapDesign(close_columns(), 30, 500)
+    _, moment_x, moment_y = in_line._group_perimeter(0.3)
+    column = (1.4, 2.6, 1.0, 1.4)
+    assert (moment_x, moment_y) == pytest.approx(
+        punching_perimeter_moduli(column, 0.3, 4, 2.4), rel=0.001)

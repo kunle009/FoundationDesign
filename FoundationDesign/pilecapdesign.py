@@ -10,6 +10,7 @@ import math
 from dataclasses import dataclass, replace
 from collections.abc import Sequence
 
+import numpy as np
 from indeterminatebeam import Beam, DistributedLoadV, PointLoad, PointTorque, Support
 
 from FoundationDesign.concretedesignfunc import (
@@ -34,6 +35,7 @@ from FoundationDesign.datavalidation import (
 from foundation_utils.plot_style import loading_plot, plan_plot, style_plot
 
 PILE_COUNTS = (2, 4, 5, 6, 7, 8, 9, 10)
+MAXIMUM_COLUMNS = 2
 
 
 @dataclass(frozen=True)
@@ -67,7 +69,7 @@ class ColumnLoad:
 
 class PileCapAnalysis:
     """
-    Analyse a pile cap with one or more columns.
+    Analyse a pile cap with one or two columns.
 
     Create the cap from its plan size, then enter the piles, columns and loads with
     ``set_pile_positions``, ``add_column_geometry``, ``foundation_loads``,
@@ -425,7 +427,7 @@ class PileCapAnalysis:
         self, x: float, y: float, length: float = 300, width: float = 300
     ):
         """
-        Adds a column to the cap.
+        Adds a column to the cap. A cap can have one or two columns.
 
         Parameters
         ----------
@@ -446,7 +448,8 @@ class PileCapAnalysis:
         Raises
         ------
         ValueError
-            If the column does not fit inside the cap.
+            If the column does not fit inside the cap, if it overlaps or touches the other
+            column, or if the cap already has two columns.
         """
         assert_nonnegative_finite_number(x, "column x")
         assert_nonnegative_finite_number(y, "column y")
@@ -459,8 +462,37 @@ class PileCapAnalysis:
             or y > self.foundation_width * 1000 - width / 2
         ):
             raise ValueError("Each column footprint must fit within the pile cap plan.")
-        self.columns.append(ColumnLoad(x=x, y=y, length=length, width=width))
+        if len(self.columns) >= MAXIMUM_COLUMNS:
+            raise ValueError(f"A pile cap can have at most {MAXIMUM_COLUMNS} columns.")
+        new_column = ColumnLoad(x=x, y=y, length=length, width=width)
+        for column in self.columns:
+            if self._column_gap(column, new_column) <= 1e-9:
+                raise ValueError(
+                    "The columns overlap or touch. There must be a gap between them."
+                )
+        self.columns.append(new_column)
         return len(self.columns)
+
+    @staticmethod
+    def _column_gap(first, second):
+        """
+        Calculates the shortest clear distance between two columns.
+
+        Parameters
+        ----------
+        first : ColumnLoad
+            The first column.
+        second : ColumnLoad
+            The second column.
+
+        Returns
+        -------
+        float
+            The clear distance in m. This is zero if the columns overlap or touch.
+        """
+        gap_x = abs(first.x - second.x) - (first.length + second.length) / 2
+        gap_y = abs(first.y - second.y) - (first.width + second.width) / 2
+        return math.hypot(max(gap_x, 0), max(gap_y, 0)) / 1000
 
     def _update_column(self, column_index, **actions):
         """
@@ -1426,9 +1458,9 @@ class PileCapDesign(PileCapAnalysis):
         """
         return self._steel_required("Y")
 
-    def _reinforcement_provision(self, axis, area_of_steel_provided=None):
+    def _reinforcement_provision(self, axis, area_of_steel_provided=None, face="bottom"):
         """
-        Selects the bottom bars, or checks the steel area entered by the user.
+        Selects the bars, or checks the steel area entered by the user.
 
         Parameters
         ----------
@@ -1436,6 +1468,8 @@ class PileCapDesign(PileCapAnalysis):
             Direction, "X" or "Y".
         area_of_steel_provided : float, optional
             Steel area chosen by the user in mm2/m.
+        face : str, default "bottom"
+            The side of the cap where the bars are placed, "bottom" or "top".
 
         Returns
         -------
@@ -1445,13 +1479,31 @@ class PileCapDesign(PileCapAnalysis):
         if area_of_steel_provided is not None:
             area = float(area_of_steel_provided)
             assert_strictly_positive_number(area, "area_of_steel_provided")
-            self._entered_steel[axis] = area
-        required = self._steel_required(axis)["area_required_per_m"]
+            self._entered_steel[axis, face] = area
+        name = "area_required_per_m" if face == "bottom" else "top_area_required_per_m"
+        required = self._steel_required(axis)[name]
+        if not required and (axis, face) not in self._entered_steel:
+            return {
+                "steel_label": None,
+                "bar_diameter": None,
+                "bar_spacing": None,
+                "area_provided": 0,
+                "status": f"No {face} reinforcement is required along the {axis.lower()} direction",
+            }
+        if not required:
+            area = self._entered_steel[axis, face]
+            return {
+                "steel_label": None,
+                "bar_diameter": None,
+                "bar_spacing": None,
+                "area_provided": area,
+                "status": provided_steel_status(area, required),
+            }
         label, diameter, spacing, area = reinforcement_provision(required, self.fyk)
         side = self.foundation_length if axis == "X" else self.foundation_width
-        status = f"Provide {label}{diameter} bars spaced at {spacing}mm c/c bottom. The area provided is {area}mm\u00b2/m parallel to the {side}m side"
-        if axis in self._entered_steel:
-            area = self._entered_steel[axis]
+        status = f"Provide {label}{diameter} bars spaced at {spacing}mm c/c {face}. The area provided is {area}mm\u00b2/m parallel to the {side}m side"
+        if (axis, face) in self._entered_steel:
+            area = self._entered_steel[axis, face]
             status = provided_steel_status(area, required)
         return {
             "steel_label": label,
@@ -1478,6 +1530,25 @@ class PileCapDesign(PileCapAnalysis):
         """
         return self._reinforcement_provision("X", area_of_steel_provided)
 
+    def reinforcement_provision_flexure_X_dir_Top(self, area_of_steel_provided=None):
+        """
+        Calculates the reinforcement to be provided at the top of the cap along the x direction.
+        This is needed when the piles between two columns push the cap upwards.
+
+        Parameters
+        ----------
+        area_of_steel_provided : float, optional
+            Area of steel the user wants to provide (default unit mm2/m). This is checked against
+            the area of steel required. If it is not given, the bars are selected automatically.
+
+        Returns
+        -------
+        dict
+            The steel label, bar diameter, bar spacing and area provided, with a status. If there
+            is no tension at the top of the cap, the status shows that no top steel is required.
+        """
+        return self._reinforcement_provision("X", area_of_steel_provided, "top")
+
     def reinforcement_provision_flexure_Y_dir(self, area_of_steel_provided=None):
         """
         Calculates the bottom steel to be provided along y.
@@ -1494,6 +1565,25 @@ class PileCapDesign(PileCapAnalysis):
             Steel label, bar diameter, spacing in mm, area in mm2/m and status.
         """
         return self._reinforcement_provision("Y", area_of_steel_provided)
+
+    def reinforcement_provision_flexure_Y_dir_Top(self, area_of_steel_provided=None):
+        """
+        Calculates the reinforcement to be provided at the top of the cap along the y direction.
+        This is needed when the piles between two columns push the cap upwards.
+
+        Parameters
+        ----------
+        area_of_steel_provided : float, optional
+            Area of steel the user wants to provide (default unit mm2/m). This is checked against
+            the area of steel required. If it is not given, the bars are selected automatically.
+
+        Returns
+        -------
+        dict
+            The steel label, bar diameter, bar spacing and area provided, with a status. If there
+            is no tension at the top of the cap, the status shows that no top steel is required.
+        """
+        return self._reinforcement_provision("Y", area_of_steel_provided, "top")
 
     @staticmethod
     def _status(name, resistance, demand, unit):
@@ -1751,9 +1841,164 @@ class PileCapDesign(PileCapAnalysis):
             for x, y in self.pile_positions
         ]
 
+    def _group_outline(self):
+        """
+        Finds the outline that encloses the two columns, as if a string is tied around them.
+
+        Returns
+        -------
+        list of tuple of float
+            The corners (x, y) of the outline in m, going anticlockwise.
+        """
+        corners = sorted(
+            {
+                ((c.x + i * c.length / 2) / 1000, (c.y + j * c.width / 2) / 1000)
+                for c in self.columns
+                for i in (-1, 1)
+                for j in (-1, 1)
+            }
+        )
+        outline = []
+        for points in (corners, corners[::-1]):
+            side = []
+            for x, y in points:
+                while len(side) > 1:
+                    (x1, y1), (x2, y2) = side[-2:]
+                    if (x2 - x1) * (y - y1) - (y2 - y1) * (x - x1) > 1e-12:
+                        break
+                    side.pop()
+                side.append((x, y))
+            outline += side[:-1]
+        return outline
+
+    def _group_pile_gaps(self):
+        """
+        Calculates the distance from the outline of the two columns to the shear plane of each pile.
+
+        Returns
+        -------
+        list of float
+            Distance in m for each pile. It is negative for the piles between the columns.
+        """
+        reach = (0.3 * self.pile_diameter - self.pile_tolerance) / 1000
+        outline = self._group_outline()
+        sides = list(zip(outline, outline[1:] + outline[:1]))
+        return [
+            max(
+                ((x - x1) * (y2 - y1) - (y - y1) * (x2 - x1)) / math.hypot(x2 - x1, y2 - y1)
+                for (x1, y1), (x2, y2) in sides
+            )
+            - reach
+            for x, y in self.pile_positions
+        ]
+
+    def _group_perimeter(self, a):
+        """
+        Calculates the length and W1 of the control perimeter around the two columns.
+        If the perimeter goes outside the cap, only the part inside the cap is used.
+
+        Parameters
+        ----------
+        a : float
+            Distance from the outline of the two columns in m.
+
+        Returns
+        -------
+        tuple of float
+            The length of the perimeter in m, then W1 in m2 for the x and y directions.
+        """
+        outline = self._group_outline()
+        steps = (np.arange(400) + 0.5) / 400
+        xs, ys, lengths = [], [], []
+        previous = outline[-1]
+        for (x1, y1), (x2, y2) in zip(outline, outline[1:] + outline[:1]):
+            side = math.hypot(x2 - x1, y2 - y1)
+            normal = math.atan2(x1 - x2, y2 - y1)
+            before = math.atan2(previous[0] - x1, y1 - previous[1])
+            turn = (normal - before) % (2 * math.pi)
+            # straight part along the side, then the curved part at its first corner
+            xs += [x1 + (x2 - x1) * steps + a * math.cos(normal), x1 + a * np.cos(before + turn * steps)]
+            ys += [y1 + (y2 - y1) * steps + a * math.sin(normal), y1 + a * np.sin(before + turn * steps)]
+            lengths += [np.full(400, side / 400), np.full(400, a * turn / 400)]
+            previous = (x1, y1)
+        x, y, length = (np.concatenate(values) for values in (xs, ys, lengths))
+        inside = (
+            (x > 0) & (x < self.foundation_length) & (y > 0) & (y < self.foundation_width)
+        )
+        x, y, length = x[inside], y[inside], length[inside]
+        total = float(length.sum())
+        if not total:
+            return 0.0, 0.0, 0.0
+        moduli = [
+            float((abs(values - (values * length).sum() / total) * length).sum())
+            for values in (x, y)
+        ]
+        return total, *moduli
+
+    def _group_punching(self, a, factors):
+        """
+        Calculates the punching stress when the two columns punch through the cap together.
+
+        The assumption here is that columns close to each other act as one loaded area. The loads
+        of the two columns are added, the piles inside the perimeter are deducted, and the moment
+        caused by unequal column loads is included.
+
+        Parameters
+        ----------
+        a : float
+            Distance from the outline of the two columns in m.
+        factors : tuple of float
+            Permanent, imposed and wind load factors.
+
+        Returns
+        -------
+        float
+            Design punching shear stress in N/mm2.
+        """
+        d = (self.dx + self.dy) / 2
+        outline = self._group_outline()
+        x1, y1 = (min(values) for values in zip(*outline))
+        x2, y2 = (max(values) for values in zip(*outline))
+        cx, cy = x2 - x1, y2 - y1
+        perimeter, area, beta = self._control_perimeter((x1, x2, y1, y2), a)
+        closed, *moduli = self._group_perimeter(a)
+        # columns that are not in line have a shorter outline than the rectangle around them
+        saving = 2 * (cx + cy) - sum(
+            math.dist(p, q) for p, q in zip(outline, outline[1:] + outline[:1])
+        )
+        perimeter = min(perimeter - saving, closed)
+        cap, surface = self._area_pressures(factors)
+        column_area = sum(c.length * c.width / 1e6 for c in self.columns)
+        force = cap * area + surface * max(area - column_area, 0)
+        moment_x = moment_y = 0.0
+        for column in self.columns:
+            axial, _, _, column_moment_x, column_moment_y = self._column_actions(column, factors)
+            force += axial
+            moment_x += column_moment_x + axial * (column.x / 1000 - (x1 + x2) / 2)
+            moment_y += column_moment_y + axial * (column.y / 1000 - (y1 + y2) / 2)
+        for (x, y), gap, load in zip(
+            self.pile_positions, self._group_pile_gaps(), self._pile_reactions(factors)
+        ):
+            if gap < a - 1e-9:
+                force -= load
+                moment_x -= load * (x - (x1 + x2) / 2)
+                moment_y -= load * (y - (y1 + y2) / 2)
+        if self.beta:
+            beta = self.beta
+        elif force > 0 and closed:
+            beta = max(
+                beta,
+                punching_shear_stress(
+                    force, closed, d, a, cx, cy, moment_x, moment_y, 0, moduli
+                )[1],
+            )
+        return punching_shear_stress(force, perimeter, d, a, cx, cy, beta=beta)[0]
+
     def _punching_check(self, a):
         """
         Finds the largest punching stress of all columns at a distance from the face.
+
+        If the perimeters of two columns meet, the two columns are also checked together.
 
         Parameters
         ----------
@@ -1762,16 +2007,22 @@ class PileCapDesign(PileCapAnalysis):
 
         Returns
         -------
-        tuple of float
-            Design stress and resistance in N/mm2.
+        tuple
+            Design stress and resistance in N/mm2, and the column or columns that govern.
         """
         maximum, basic, d = self._punching_resistance()
-        stress = max(
-            self._column_punching(a, column, factors)
-            for column in self.columns
+        stresses = [
+            (self._column_punching(a, column, factors), f"Column {number}")
+            for number, column in enumerate(self.columns, start=1)
             for factors in self._uls_combinations()
-        )
-        return stress, min(basic * 2 * d / a, maximum) if a > 0 else maximum
+        ]
+        if a > 0 and len(self.columns) == 2 and self._column_gap(*self.columns) <= 2 * a + 1e-9:
+            stresses += [
+                (self._group_punching(a, factors), "Both columns")
+                for factors in self._uls_combinations()
+            ]
+        stress, location = max(stresses, key=lambda result: result[0])
+        return stress, min(basic * 2 * d / a, maximum) if a > 0 else maximum, location
 
     def punching_shear_column_face(self):
         """
@@ -1782,7 +2033,7 @@ class PileCapDesign(PileCapAnalysis):
         dict
             Design stress and maximum resistance in N/mm2, and status.
         """
-        stress, resistance = self._punching_check(0)
+        stress, resistance, _ = self._punching_check(0)
         return {
             "design_punching_shear_stress": stress,
             "maximum_punching_shear_resistance": round(resistance, 3),
@@ -1798,7 +2049,7 @@ class PileCapDesign(PileCapAnalysis):
         dict
             Resistance and design stress in N/mm2, and status.
         """
-        stress, resistance = self._punching_check((self.dx + self.dy) / 2)
+        stress, resistance, _ = self._punching_check((self.dx + self.dy) / 2)
         return {
             "punching_shear_stress": round(resistance, 3),
             "ved_design": stress,
@@ -1814,7 +2065,7 @@ class PileCapDesign(PileCapAnalysis):
         dict
             Design stress and resistance in N/mm2, and status.
         """
-        stress, resistance = self._punching_check(self.dx + self.dy)
+        stress, resistance, _ = self._punching_check(self.dx + self.dy)
         return {
             "design_punching_shear_stress": stress,
             "shear_resistance_max": round(resistance, 3),
@@ -1831,8 +2082,8 @@ class PileCapDesign(PileCapAnalysis):
         Returns
         -------
         dict
-            Distance from the column face in m, design stress and resistance in N/mm2, and
-            status.
+            Distance from the column face in m, design stress and resistance in N/mm2, the
+            column that governs ("Both columns" if the two punch through together), and status.
         """
         limit = self.dx + self.dy
         distances = {
@@ -1842,15 +2093,23 @@ class PileCapDesign(PileCapAnalysis):
             for distance in gap
             if 0 < round(distance, 6) < limit
         }
+        if len(self.columns) == 2:
+            # the two columns act together from the distance where their perimeters meet
+            distances |= {
+                round(distance, 6)
+                for distance in (*self._group_pile_gaps(), self._column_gap(*self.columns) / 2)
+                if 0 < round(distance, 6) < limit
+            }
         results = []
         for a in distances | {limit}:
-            stress, resistance = self._punching_check(a)
-            results.append((stress / resistance, a, stress, resistance))
-        _, a, stress, resistance = max(results)
+            stress, resistance, location = self._punching_check(a)
+            results.append((stress / resistance, a, stress, resistance, location))
+        _, a, stress, resistance, location = max(results)
         return {
             "distance_from_column_face": round(a, 3),
             "ved_design": stress,
             "punching_shear_resistance": round(resistance, 3),
+            "critical_column": location,
             "status": self._status("punching shear", resistance, stress, "N/mm\u00b2"),
         }
 

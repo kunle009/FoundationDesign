@@ -5,6 +5,10 @@
 - Added pile cap analysis and design by bending theory: `PileCapAnalysis`,
   `PileCapDesign` and `ColumnLoad`. Checks cover pile loads, bending, one-way shear,
   column and pile punching, and corner pile shear.
+- A pile cap can have one or two columns. If the two columns are close to each other, the
+  library also checks if they can punch through the cap together.
+- The top reinforcement between two columns can be selected with
+  `reinforcement_provision_flexure_X_dir_Top` and `reinforcement_provision_flexure_Y_dir_Top`.
 - Pile cap plots use the same style as pads and combined footings. The layout shows the
   numbered piles, and the loading diagram shows the reaction of each row of piles.
 
