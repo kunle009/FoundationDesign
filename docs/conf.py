@@ -30,8 +30,7 @@ extensions = [
 napoleon_custom_sections = ["Methods"]
 
 templates_path = ["_templates"]
-# theory.rst is empty. Remove it from this list and add it to index.rst once written.
-exclude_patterns = ["_build", "Thumbs.db", ".DS_Store", "theory.rst"]
+exclude_patterns = ["_build", "Thumbs.db", ".DS_Store"]
 
 
 # -- Options for HTML output -------------------------------------------------

@@ -6,7 +6,7 @@ Thanks so much for considering contributing to **FoundationDesign**! Here's how 
   Contributions that add features, improve tests, or fix bugs are highly welcome. Please ensure your code passes existing tests and adheres to the project's style (Ruff, SciPy/NumPy conventions).
 
 - **🧩 Pick a Good First Issue**  
-  If you're new, check out the open issues or the "Future Works" section in the README-for example, adding PDF report generation, strip/strap footing design, API support, or expanding foundation types (piles, rafts).
+  If you're new, check out the open issues or the "Roadmap" section in the README-for example, adding PDF report generation, strip/strap footing design, API support, or expanding foundation types (piles, rafts).
 
 - **💡 Share Feedback**  
   This is my first major Python project-your thoughts on usability, documentation, test quality, even coding style are incredibly valuable. Constructive feedback helps the project grow!
@@ -19,7 +19,7 @@ Thanks so much for considering contributing to **FoundationDesign**! Here's how 
 ### 🛠 Getting Started
 
 1. **Fork** the repo and create a feature branch.  
-2. **Install locally** with `pip install -e .` and run `pytest`.  
+2. **Install locally** with `pip install -e ".[test]"` and run `pytest`.  
 3. **Write tests** for any new functionality or bug fix.  
 4. **Open a Pull Request** with a clear description of your changes.
 

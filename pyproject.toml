@@ -1,0 +1,37 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "foundationdesign"
+version = "0.2.1"
+description = "A python module for structural analysis and design of different foundation types in accordance to the Eurocodes"
+readme = "README.md"
+requires-python = ">=3.10"
+authors = [{ name = "Kunle Yusuf", email = "kunleyusuf858@gmail.com" }]
+classifiers = [
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
+    "License :: OSI Approved :: GNU General Public License v3 (GPLv3)",
+    "Operating System :: OS Independent",
+]
+dependencies = [
+    "indeterminatebeam==2.2.1",
+    "numpy>=1.24.4",
+    "plotly>=5.15.0",
+]
+
+[project.optional-dependencies]
+test = ["pytest>=8.2"]
+
+[project.urls]
+Homepage = "https://github.com/kunle009/FoundationDesign"
+Documentation = "https://foundationdesign.readthedocs.io/"
+Changelog = "https://github.com/kunle009/FoundationDesign/blob/main/CHANGELOG.md"
+
+[tool.setuptools]
+packages = ["FoundationDesign", "foundation_utils"]
