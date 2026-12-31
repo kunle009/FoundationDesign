@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.2.2 - 2026-12-31
+
+This release corrects the one-way shear check for combined footings. If you entered your own
+reinforcement for a combined footing in an earlier version, please run the design again.
+
+### Fixes
+
+- The one-way shear check now uses the reinforcement on the side of the footing that is in
+  tension. Between two columns this is usually the top steel. Before, the bottom steel was
+  always used, so entering a lot of bottom steel could make a footing pass when it should
+  fail.
+- The top steel you enter with `reinforcement_prov_flexure_X_dir_TOP` or
+  `reinforcement_prov_flexure_Y_dir_Top` is now used in the shear check too.
+
+Pad foundations are not affected.
+
+### What's new
+
+- There is now a usage guide in the documentation and a list of the references used to
+  develop the library.
+- The example notebooks now describe each problem in full.
+
 ## 0.2.1 - 2026-12-31
 
 This release gives every plot in the library a new look and fixes a few plotting

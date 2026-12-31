@@ -147,3 +147,49 @@ def test_punching_shear_at_the_column_faces(design):
         shown = float(check["status"].split("stress of ")[1].split("N")[0])
         assert shown == pytest.approx(stress, rel=0.002)
         assert "PASS" in check["status"]
+
+
+def thinner_design():
+    """
+    Function to create the same footing with a thickness of 700mm. The shear is critical between
+    the columns, where the top of the footing is in tension.
+    """
+    footing = CombinedFootingAnalysis(4600, 2300, 300, spacing_btwn_columns=3000)
+    footing.update_column_1_geometry(300, 300, 540, 1145)
+    footing.update_column_2_geometry(400, 400, 3540, 1145)
+    footing.update_column_1_axial_loads(1000, 200)
+    footing.update_column_2_axial_loads(1400, 300)
+    footing.foundation_loads(700, 0, 18, 24, consider_self_weight=False)
+    return CombinedFootingDesign(footing, fck=FCK, fyk=FYK, concrete_cover=30)
+
+
+def test_bottom_steel_does_not_help_shear_between_the_columns():
+    design = thinner_design()
+    before = design.tranverse_shear_check_Xdir()
+    design.reinforcement_prov_flexure_X_dir_Bottom(3000)
+    after = design.tranverse_shear_check_Xdir()
+    assert "FAIL" in before["status"]
+    assert after == before
+
+
+def test_top_steel_increases_the_shear_resistance_between_the_columns():
+    design = thinner_design()
+    design.reinforcement_prov_flexure_X_dir_TOP(3500)
+    d = 0.700 - 0.030 - 0.008
+    k = 1 + math.sqrt(200 / (d * 1000))
+    ratio = 3500 / (d * 1e6)
+    resistance = 0.12 * k * (100 * ratio * FCK) ** (1 / 3) * WIDTH * d * 1000
+    shear = abs(beam(COLUMN_X[1] - 0.2 - d, LENGTH, LOADS_X)[0])
+    check = design.tranverse_shear_check_Xdir()
+    assert check["design_shear_resistance"] == pytest.approx(resistance, rel=0.002)
+    assert ("PASS" in check["status"]) == (resistance >= shear)
+    assert "PASS" in check["status"]
+
+
+def test_top_steel_entered_is_remembered():
+    design = thinner_design()
+    design.reinforcement_prov_flexure_X_dir_TOP(3500)
+    design.reinforcement_prov_flexure_Y_dir_Top(2500)
+    assert design.reinforcement_prov_flexure_X_dir_TOP()["area_provided"] == 3500
+    assert design.reinforcement_prov_flexure_Y_dir_Top()["area_provided"] == 2500
+    assert design.reinforcement_prov_flexure_X_dir_Bottom()["area_provided"] != 3500

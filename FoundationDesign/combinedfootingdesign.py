@@ -2597,6 +2597,8 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
             result.append(reinforcement_provision(as_required[i], self.fyk))
         if getattr(self, "_as_override_x", None) is not None:
             result[1][3] = self._as_override_x
+        if getattr(self, "_as_override_x_top", None) is not None:
+            result[0][3] = self._as_override_x_top
         return result
 
     def reinforcement_prov_flexure_X_dir_TOP(self, area_of_steel_provided=None):
@@ -2607,7 +2609,8 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
         ----------
         area_of_steel_provided : float, optional
             Area of steel the user wants to provide (default unit mm2/m). This is checked against
-            the area of steel required. If it is not given, the bars are selected automatically.
+            the area of steel required and it is also used for the shear checks. If it is not given,
+            the bars are selected automatically.
 
         Returns
         -------
@@ -2627,17 +2630,17 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
         bar_spacing = steel_bars[2]
         area_provided = steel_bars[3]
 
-        user_area = None
         if area_of_steel_provided is not None:
             try:
                 user_provided_area = float(area_of_steel_provided)
                 area_provided = user_provided_area
-                user_area = user_provided_area
+                self._as_override_x_top = user_provided_area
             except ValueError:
                 print(
                     "Invalid input for user-provided area. Using the default calculated area."
                 )
 
+        user_area = getattr(self, "_as_override_x_top", None)
         status = f"Provide {steel_label}{bar_dia} bars spaced at {bar_spacing}mm c/c TOP.The area provided is {area_provided}mm\u00b2/m parallel to the {self.CombinedFootingAnalysis.foundation_length}m side"
         if user_area is not None:
             status = provided_steel_status(
@@ -2767,6 +2770,8 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
             result.append(reinforcement_provision(as_required[i], self.fyk))
         if getattr(self, "_as_override_y", None) is not None:
             result[1][3] = self._as_override_y
+        if getattr(self, "_as_override_y_top", None) is not None:
+            result[0][3] = self._as_override_y_top
         return result
 
     def reinforcement_prov_flexure_Y_dir_Top(self, area_of_steel_provided=None):
@@ -2777,7 +2782,8 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
         ----------
         area_of_steel_provided : float, optional
             Area of steel the user wants to provide (default unit mm2/m). This is checked against
-            the area of steel required. If it is not given, the bars are selected automatically.
+            the area of steel required and it is also used for the shear checks. If it is not given,
+            the bars are selected automatically.
 
         Returns
         -------
@@ -2797,17 +2803,17 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
         bar_spacing = steel_bars[2]
         area_provided = steel_bars[3]
 
-        user_area = None
         if area_of_steel_provided is not None:
             try:
                 user_provided_area = float(area_of_steel_provided)
                 area_provided = user_provided_area
-                user_area = user_provided_area
+                self._as_override_y_top = user_provided_area
             except ValueError:
                 print(
                     "Invalid input for user-provided area. Using the default calculated area."
                 )
 
+        user_area = getattr(self, "_as_override_y_top", None)
         status = f"Provide {steel_label}{bar_dia} bars spaced at {bar_spacing}mm c/c TOP. The area provided is {area_provided}mm\u00b2/m parallel to the {self.CombinedFootingAnalysis.foundation_width}m side"
         if user_area is not None:
             status = provided_steel_status(
@@ -2874,10 +2880,75 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
             "status": status,
         }
 
+    def __transverse_shear(self, direction):
+        """
+        Checks the shear at a distance equal to d from the column faces along one direction.
+
+        The steel used at each point is the one on the side of the footing that is in tension.
+        This is usually the bottom steel, but between two columns it is usually the top steel.
+
+        Parameters
+        ----------
+        direction : str
+            The direction to be checked, "X" or "Y".
+
+        Returns
+        -------
+        dict
+            The design shear resistance, with a status that compares it with the design shear force.
+            The point that is closest to failing is used.
+        """
+        base = self.CombinedFootingAnalysis
+        if direction == "X":
+            d, length, width = self.dx, base.foundation_length, base.foundation_width
+            top, bottom = self.__reinforcement_calculations_X_dir()
+            shear_force = self.get_design_shear_force_X()
+        else:
+            d, length, width = self.dy, base.foundation_width, base.foundation_length
+            top, bottom = self.__reinforcement_calculations_Y_dir()
+            shear_force = self.get_design_shear_force_Y()
+
+        def resistance(steel):
+            """
+            Calculates the shear resistance of the footing for the steel provided.
+
+            Parameters
+            ----------
+            steel : list
+                The steel class, bar diameter, spacing and area provided.
+
+            Returns
+            -------
+            float
+                The shear resistance in kN.
+            """
+            ratio = round(steel[3] / (1000 * d * 1000), 5)
+            return round(
+                shear_stress_check_1d(d * 1000, ratio, self.fck) * width * d * 1000, 3
+            )
+
+        beam = self.__analysed_beam(direction)
+        checks = []
+        for left, right in self.__column_faces(direction):
+            for point in (left - d, right + d):
+                if 0 < point < length:
+                    shear = abs(round(beam.get_shear_force(point) / 1000, 3))
+                    moment = beam.get_bending_moment(point) / 1000
+                    # a negative moment means that the top of the footing is in tension
+                    checks.append((shear, resistance(top if moment < -0.001 else bottom)))
+        if not checks:
+            checks = [(shear_force, resistance(bottom))]
+        design_shear_force, Vrd_c = max(checks, key=lambda check: check[0] / check[1])
+        if Vrd_c >= design_shear_force:
+            status = f"The design shear resistance of {Vrd_c}kN exceeds the design shear force of {design_shear_force}kN - PASS!!!"
+        else:
+            status = f"The design shear resistance of {Vrd_c}kN is less than design shear force of {design_shear_force}kN - FAIL!!!, INCREASE DEPTH"
+        return {"design_shear_resistance": Vrd_c, "status": status}
+
     def tranverse_shear_check_Xdir(self):
         """
         Checks the adequacy of the shear stress at a distance equal to d from the column face
-        along the X direction.
+        along the X direction. The steel on the side of the footing in tension is used.
 
         Returns
         -------
@@ -2885,31 +2956,12 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
             The design shear resistance, with a status that compares it with the design shear force
             for the x direction.
         """
-        design_shear_force = self.get_design_shear_force_X()
-        as_prov_bot = self.__reinforcement_calculations_X_dir()[1]
-        px = round((as_prov_bot[3]) / (1000 * self.dx * 1000), 5)
-        vrd_c = shear_stress_check_1d(self.dx * 1000, px, self.fck)
-        Vrd_c = round(
-            (
-                vrd_c
-                * self.CombinedFootingAnalysis.foundation_width
-                * 1000
-                * self.dx
-                * 1000
-            )
-            / 1000,
-            3,
-        )
-        if Vrd_c > design_shear_force:
-            status = f"The design shear resistance of {Vrd_c}kN exceeds the design shear force of {design_shear_force}kN - PASS!!!"
-        elif Vrd_c < design_shear_force:
-            status = f"The design shear resistance of {Vrd_c}kN is less than design shear force of {design_shear_force}kN - FAIL!!!, INCREASE DEPTH"
-        return {"design_shear_resistance": Vrd_c, "status": status}
+        return self.__transverse_shear("X")
 
     def tranverse_shear_check_Ydir(self):
         """
-        Checks the adequacy of the shear stress at a distance equal to d from the column
-        face along the Y direction.
+        Checks the adequacy of the shear stress at a distance equal to d from the column face
+        along the Y direction. The steel on the side of the footing in tension is used.
 
         Returns
         -------
@@ -2917,22 +2969,7 @@ class CombinedFootingDesign(CombinedFootingAnalysis):
             The design shear resistance, with a status that compares it with the design shear force
             for the y direction.
         """
-        design_shear_force = self.get_design_shear_force_Y()
-        as_prov_top = self.__reinforcement_calculations_Y_dir()[1]
-        py = round((as_prov_top[3]) / (1000 * self.dy * 1000), 5)
-        vrd_c = shear_stress_check_1d(self.dy * 1000, py, self.fck)
-        Vrd_c = (
-            vrd_c
-            * self.CombinedFootingAnalysis.foundation_length
-            * 1000
-            * self.dy
-            * 1000
-        ) / 1000
-        if Vrd_c > design_shear_force:
-            status = f"The design shear resistance of {round(Vrd_c, 3)}kN exceeds the design shear force of {design_shear_force}kN - PASS!!!"
-        elif Vrd_c < design_shear_force:
-            status = f"The design shear resistance of {round(Vrd_c, 3)}kN is less than design shear force of {design_shear_force}kN - FAIL!!!, INCREASE DEPTH"
-        return {"design_shear_resistance": Vrd_c, "status": status}
+        return self.__transverse_shear("Y")
 
     def __punching_shear(self):
         """
