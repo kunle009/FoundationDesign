@@ -49,4 +49,5 @@ The ``FoundationDesign`` `package repository <https://github.com/kunle009/Founda
    :maxdepth: 2
    :caption: User documentation
 
+   usage
    docstrings
