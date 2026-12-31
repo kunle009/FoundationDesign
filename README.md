@@ -25,12 +25,10 @@ Worked examples include [concentric pad foundations](https://colab.research.goog
 
 ## Supported foundations and features
 
-The package supports concentric and eccentric pad foundations and combined
-footings. Typical tasks include assigning foundation and column loads, checking
+The package supports concentric and eccentric pad foundations, combined
+footings and pile caps. Typical tasks include assigning foundation and column loads, checking
 bearing pressure and required area, plotting force diagrams, and checking
 reinforcement, transverse shear, punching shear, and sliding.
-
-Pile caps currently being implemented in the Python package.
 
 ## Units
 
@@ -129,11 +127,50 @@ This shows the bending moment with the design value at the column face.
 The shear force plot shows the critical shear force at a distance of 1d from the column face.
 ![Image](https://github.com/kunle009/FoundationDesign/blob/main/assets/shear_force.jpg?raw=true)
 
+## Pile cap design
+
+Pile caps are designed by bending theory: a rigid cap shares the loads between the piles,
+and the cap is designed as a beam loaded by the pile reactions. Caps with 2 and 4 to 10
+piles are supported, with one or more columns.
+
+```python
+from FoundationDesign import PileCapAnalysis, PileCapDesign
+
+layout = PileCapAnalysis.standard_layout(
+    pile_count=4, pile_diameter=400, spacing_ratio=3.0, edge_distance=150
+)
+cap = PileCapAnalysis(layout["foundation_length"], layout["foundation_width"])
+cap.set_pile_positions(layout["pile_positions"], pile_diameter=400, pile_embedment=100)
+cap.add_column_geometry(x=950, y=950, length=450, width=450)
+cap.column_axial_loads(permanent_axial_load=700, imposed_axial_load=200)
+cap.surcharge_loads(permanent_surcharge_load=5, imposed_surcharge_load=10)
+cap.foundation_loads(foundation_thickness=900, concrete_unit_weight=25)
+cap.pile_capacities(allowable_compression=1350, allowable_tension=250, allowable_shear=100)
+
+design = PileCapDesign(
+    cap, fck=30, fyk=500, concrete_cover=75, bar_diameterX=20, bar_diameterY=20
+)
+print(design.pile_axial_capacity_check())
+print(design.get_design_moment_X())
+print(design.reinforcement_provision_flexure_X_dir()["status"])
+print(design.tranverse_shear_check_Xdir()["status"])
+print(design.punching_shear_check_critical()["status"])
+print(design.pile_punching_shear_check_1d()["status"])
+print(design.corner_pile_shear_check())
+```
+
+The member design allows for piles being up to 75 mm out of position. Change this with
+`pile_tolerance` in `set_pile_positions`. As for pads, `column_moments_xdir` bends the
+cap along x.
+
+Strut and tie models, pile geotechnical capacity, anchorage and crack widths are not
+covered. See the
+[four-pile](https://github.com/kunle009/FoundationDesign/blob/main/examples/Concentric_Pile_Cap_Example.ipynb) and
+[two-pile](https://github.com/kunle009/FoundationDesign/blob/main/examples/Two_Pile_Cap_Example.ipynb) example notebooks.
+
 ## Future Works
 
 Planned work for the Python package includes:
-
-- Pile cap analysis and design for four to ten piles.
 - Raft, strip, and strap footing design.
 - PDF report generation from the Python package.
 

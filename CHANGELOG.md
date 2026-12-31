@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Added pile cap analysis and design by bending theory: `PileCapAnalysis`,
+  `PileCapDesign` and `ColumnLoad`. Checks cover pile loads, bending, one-way shear,
+  column and pile punching, and corner pile shear.
+
 ## 0.2.0 - 2026-12-30
 
 This release corrects several design checks, so the same input can give different
